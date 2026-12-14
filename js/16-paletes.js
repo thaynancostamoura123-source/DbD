@@ -154,7 +154,8 @@ function desenhaAtor(L, x, a, t, sv, cores) {
   if (a.queda > 0) x.rz(Math.sin(t * 20) * 0.1);
   x.s(S, S, S);
   if (k && ch.modelo === 'ghostface' && !cores && GF.pronto) { GF.poe(x, { jL, jR, cL, cR, incl, pL, pR, bL, bR, abL, abR }); return; }
-  if (k && ch.modelo === 'cacadora' && !cores && CA.pronto) { CA.poe(x, { jL, jR, cL, cR, incl, pL, pR, bL, bR, abL, abR, yR, mira: a.mira, pit: (a.in && a.in.pitch) || 0, carga, ossos: ossosDaBesta(a) }); return; }
+  if (k && ch.modelo === 'cacadora' && !cores && CA.pronto)if (!k && !cores) cores = { pele: hex(ch.pele), cabelo: hex(ch.cabelo), camisa: hex(ch.camisa), calca: hex(ch.calca), extra: ch.extra ? hex(ch.extra) : null };
+ { CA.poe(x, { jL, jR, cL, cR, incl, pL, pR, bL, bR, abL, abR, yR, mira: a.mira, pit: (a.in && a.in.pitch) || 0, carga, ossos: ossosDaBesta(a) }); return; }
   if (!k && !cores && ch.modelo === 'rain' && RN.pronto) { RN.poe(x, { jL, jR, cL, cR, incl, pL, pR, bL, bR, abL, abR }, hex(ch.camisa || ch.faixa)); return; }
   if (!k && !cores && RM.pronto) { RM.poe(x, { jL, jR, cL, cR, incl, pL, pR, bL, bR, abL, abR }, hex(ch.faixa || ch.camisa)); return; }
   const P = (c, cx, cy, cz, hx, hy, hz, e = 0) => L.caixa(x.m, cx, cy, cz, hx, hy, hz, c, e + em * 0.6);
