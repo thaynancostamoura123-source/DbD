@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: dbd-super-normal
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node servidor.js
+    envVars:
+      - key: NODE_VERSION
+        value: "18"
