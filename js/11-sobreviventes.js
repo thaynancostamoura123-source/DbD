@@ -1,9 +1,9 @@
-// =====================================================================
+// ============================================================
 // SOBREVIVENTES — malha 3D de um romano (toga + túnica). Mesmo esquema do
 // Ghostface: 5 "ossos" calculados, pesos gravados nos vértices. A cor da
 // toga (a "faixa") vem de uma máscara e muda por sobrevivente (ch.faixa).
 // Dados em <script id="rm-dados">; sem WebGL/dados, volta ao boneco de caixas.
-// =====================================================================
+// ============================================================
 const FS_RM = `precision mediump float;varying vec3 wp,wn;varying vec2 vt;uniform sampler2D tx,mk;uniform vec3 tint;uniform float em,bri;
 uniform vec3 eye,fogC,ceu,solo,lua,luaC;uniform vec2 fogR;uniform vec4 Lp[16],Lc[16];uniform float alfa;
 void main(){vec3 nn=normalize(wn);if(!gl_FrontFacing)nn=-nn;vec3 a=mix(solo,ceu,nn.y*.5+.5)+luaC*max(dot(nn,lua),0.);
@@ -77,4 +77,3 @@ const RM = {
     gl.enable(gl.CULL_FACE); gl.useProgram(R.pr); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, R.ibo);
   }
 };
-
