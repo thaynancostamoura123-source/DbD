@@ -1,1 +1,0 @@
-/* núcleo compartilhado — ver js/ordem.json */
