@@ -1990,18 +1990,18 @@ function rodaBots(sv, dt) {
 
 // ============================================================ PUCKS
 const PUCKS = {
- fam: ['Familiarizado', 'Você e os sobreviventes no alcance veem a aura uns dos outros (90/100/120 m).'],
- par: ['Parcerias Formadas', '15/10/5 s no mesmo gerador criam um parceiro: aura mútua, gerador +3/5/7%, cura mútua +25/50/75%, +30% de velocidade por 8/10/12 s após golpe. Gancho desativa (45 s).'],
- ins: ['Instinto', 'Assassino a 20 m: vê a aura dele e corre +40% por 5/7/9 s (recarga 40 s).'],
- man: ['Manobra Evasiva', 'Pula janelas 30/45/60% mais rápido (recarga 50 s).'],
- adr: ['Adrenalina', 'Após pular janela, +20/25/30% de velocidade por 5/6/7 s (recarga 50 s).'],
- sal: ['Salvador', 'Após desenganchar: cura +45/60/75% e gerador -15/10/5% por 60 s.'],
- kar: ['Karma', 'Após desenganchar, libera sair sozinho do gancho (2x). Depois fica sem cura por 120/90/60 s.'],
- per: ['Perseverança', 'Poças de sangue somem 25/50/75% antes; no gancho vê todos.'],
- gru: ['Controle de Grupo', '2+ no gerador: +3/5/7% por pessoa para todos (acumula).'],
- cam: ['Mesmo Caminho', 'Aliados a 15/20/25 m e você ganham +3/5/7% de velocidade (acumula).'],
- cri: ['Estado Crítico', 'Levanta 45/60/75% mais rápido; cura +5/10/15% por ferido.'],
- lig: ['Me Ligue de Volta', 'Quem você curou leva golpe: aura mútua por 40/50/60 s e sua cura +30/40/50%.']
+ fam: ['Familiarizado', 'Você vê a aura dos sobreviventes num alcance de {90/100/120} m, e eles veem a sua.'],
+ par: ['Parcerias Formadas', 'Após {15/10/5} s no mesmo gerador, o colega vira seu parceiro e um vê a aura do outro. Juntos, consertam {3/5/7}% mais rápido. A cura entre vocês é {25/50/75}% mais rápida. Se um levar golpe, ambos correm 30% mais por {8/10/12} s. Desativa se um for enganchado (recarga de 45 s).'],
+ ins: ['Instinto', 'Quando o assassino chega a 20 m, você vê a aura dele por {5/7/9} s e corre 40% mais nesse tempo. Recarga de 40 s.'],
+ man: ['Manobra Evasiva', 'Você pula janelas {30/45/60}% mais rápido. Recarga de 50 s.'],
+ adr: ['Adrenalina', 'Ao pular uma janela, você corre {20/25/30}% mais por {5/6/7} s. Recarga de 50 s.'],
+ sal: ['Salvador', 'Ao desenganchar alguém, por 60 s você cura {45/60/75}% mais rápido e conserta geradores {15/10/5}% mais devagar.'],
+ kar: ['Karma', 'Ao desenganchar alguém, você ganha o direito de sair sozinho do gancho (2 vezes por partida). Depois de sair, não pode curar nem ser curado por {120/90/60} s.'],
+ per: ['Perseverança', 'Suas poças de sangue somem {25/50/75}% mais rápido. No gancho, você vê a aura de todos os sobreviventes.'],
+ gru: ['Controle de Grupo', 'Com 2 ou mais no mesmo gerador, todos consertam {3/5/7}% mais rápido por pessoa nele, contando você. Acumula com o de outros.'],
+ cam: ['Mesmo Caminho', 'Sobreviventes a até {15/20/25} m correm {3/5/7}% mais, e você também. Acumula com o de outros.'],
+ cri: ['Estado Crítico', 'Você levanta aliados {45/60/75}% mais rápido e cura {5/10/15}% mais rápido para cada sobrevivente ferido ou caído.'],
+ lig: ['Me Ligue de Volta', 'Se alguém que você curou levar golpe, vocês veem a aura um do outro por {40/50/60} s, e você cura {30/40/50}% mais rápido nesse tempo.']
 };
 (() => {
  const P = Servidor.prototype, V = (a, id, v) => a.pk && a.pk[id] ? v[a.pk[id] - 1] : 0;
@@ -4318,7 +4318,7 @@ montaSala = function () {
   const assassino = ON.sala ? (ON.sala.jog.find(j => j.id === ON.sala.voce) || {}).papel === 1 : J.papel === 1;
   box.style.display = assassino ? 'none' : '';
   box.innerHTML = '<b>Pucks (até 4)</b>' + [0, 1, 2, 3].map(i => { const [id, n] = J.pk[i] || ['', 3];
-    return `<div style="display:flex;gap:6px;margin-top:6px"><select data-s="${i}" style="flex:1;padding:6px"><option value="">— vazio —</option>${Object.entries(PUCKS).map(([k, p]) => `<option value="${k}" ${k === id ? 'selected' : ''} ${J.pk.some((x, j) => j !== i && x && x[0] === k) ? 'disabled' : ''}>${p[0]}</option>`).join('')}</select><select data-n="${i}" style="padding:6px">${[1, 2, 3].map(v => `<option value="${v}" ${v === n ? 'selected' : ''}>Nv ${v}</option>`).join('')}</select></div>${id ? `<small style="opacity:.75">${PUCKS[id][1]}</small>` : ''}`; }).join('');
+    return `<div style="display:flex;gap:6px;margin-top:6px"><select data-s="${i}" style="flex:1;padding:6px"><option value="">— vazio —</option>${Object.entries(PUCKS).map(([k, p]) => `<option value="${k}" ${k === id ? 'selected' : ''} ${J.pk.some((x, j) => j !== i && x && x[0] === k) ? 'disabled' : ''}>${p[0]}</option>`).join('')}</select><select data-n="${i}" style="padding:6px">${[1, 2, 3].map(v => `<option value="${v}" ${v === n ? 'selected' : ''}>Nv ${v}</option>`).join('')}</select></div>${id ? `<div style="margin:4px 0 6px;padding:8px;border-left:3px solid #e2b04a;background:#ffffff0d;font-size:13px;line-height:1.4;text-align:left">${PUCKS[id][1].replace(/\{([^}]+)\}/g, (_, v) => '<b style="color:#e2b04a">' + v.split('/')[n - 1] + '</b>')}</div>` : ''}`; }).join('');
   for (const s of box.querySelectorAll('select')) s.onchange = () => { const i = +(s.dataset.s ?? s.dataset.n), id = box.querySelector(`[data-s="${i}"]`).value; J.pk[i] = id ? [id, +box.querySelector(`[data-n="${i}"]`).value] : null; enviaPk(); montaSala(); };
   if (ON.sala && pkSala !== ON.sala.codigo) { pkSala = ON.sala.codigo; enviaPk(); } else if (!ON.sala) pkSala = '';
 };
