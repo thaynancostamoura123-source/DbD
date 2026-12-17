@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // =====================================================================
-// DBD-SUPER-NORMAL — servidor multiplayer (Node.js, sem dependências)
+// DISTRITO SOMBRIO — servidor multiplayer (Node.js, sem dependências)
 //
-//   Rode na raiz do repositório (com index.html, css/, js/ e assets/):
+//   Coloque este arquivo na MESMA pasta de "Distrito Sombrio.html" e rode:
 //       node servidor.js            (porta 8080)
 //       node servidor.js 3000       (outra porta)
 //   Depois abra no navegador de cada jogador o endereço mostrado no terminal
@@ -25,25 +25,24 @@ const HZ = 60, ENVIO_CADA = 3;            // simulação a 60 Hz, estado enviado
 const MAX_JOG = 6, ESPERA_CARREGAR = 20000, VOLTA_SALA = 6000;
 
 // ------------------------------------------------------------ código do jogo
-// Estrutura: index.html + css/ + js/ (código em partes, na ordem de js/ordem.json) + assets/ (modelos 3D).
-// O servidor junta js/ num único "jogo.js" e serve tudo com gzip e cache.
-const RAIZ = __dirname;
-const ORDEM = JSON.parse(fs.readFileSync(path.join(RAIZ, 'js', 'ordem.json'), 'utf8'));
-const fonte = ORDEM.map(f => fs.readFileSync(path.join(RAIZ, 'js', f), 'utf8')).join('');
-const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json' };
-const ARQS = new Map();
-function guarda(url, buf, ext) {
-  ARQS.set(url, { buf, gz: zlib.gzipSync(buf, { level: 9 }), etag: '"' + crypto.createHash('sha1').update(buf).digest('hex') + '"', tipo: TIPOS[ext] || 'application/octet-stream' });
+function achaHtml() {
+  const pref = path.join(__dirname, 'Distrito Sombrio.html');
+  if (fs.existsSync(pref)) return pref;
+  for (const f of fs.readdirSync(__dirname)) if (/\.html?$/i.test(f)) {
+    const p = path.join(__dirname, f);
+    if (fs.readFileSync(p, 'utf8').includes('/*<<COMPARTILHADO*/')) return p;
+  }
+  return null;
 }
-const INDEX = fs.readFileSync(path.join(RAIZ, 'index.html'));
-for (const u of ['/', '/index.html', '/jogo']) guarda(u, INDEX, '.html');
-guarda('/jogo.js', Buffer.from(fonte, 'utf8'), '.js');
-for (const pasta of ['css', 'assets']) {
-  const dir = path.join(RAIZ, pasta);
-  if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) guarda('/' + pasta + '/' + f, fs.readFileSync(path.join(dir, f)), path.extname(f));
-}
+const ARQ = achaHtml();
+if (!ARQ) { console.error('\n  Não encontrei "Distrito Sombrio.html" na pasta ' + __dirname + '.\n  Coloque o servidor.js e o HTML na mesma pasta.\n'); process.exit(1); }
+const HTML = fs.readFileSync(ARQ);
+// a página é grande (modelos 3D embutidos): comprime uma vez e deixa o navegador guardar em cache
+const HTML_GZ = zlib.gzipSync(HTML, { level: 9 });
+const ETAG = '"' + crypto.createHash('sha1').update(HTML).digest('hex') + '"';
+const fonte = HTML.toString('utf8');
 const i0 = fonte.indexOf('/*<<COMPARTILHADO*/'), i1 = fonte.indexOf('/*COMPARTILHADO>>*/');
-if (i0 < 0 || i1 < i0) { console.error('O código em js/ não tem o trecho COMPARTILHADO.'); process.exit(1); }
+if (i0 < 0 || i1 < i0) { console.error('O HTML não tem o trecho COMPARTILHADO. Use a versão do jogo que acompanha este servidor.'); process.exit(1); }
 const SCRIPT = new vm.Script(fonte.slice(i0, i1) + '\n;({ Servidor, rodaBots, E, SOBREVIVENTES, ASSASSINOS, hashMapa });', { filename: 'regras-compartilhadas.js' });
 // cada sala tem o próprio "mundo" (a grade do mapa é global dentro do código)
 const novoMundo = () => SCRIPT.runInContext(vm.createContext({ console }));
@@ -298,15 +297,13 @@ function recebe(j, m) {
 // ------------------------------------------------------------ HTTP + laço
 const srv = http.createServer((req, res) => {
   const url = (req.url || '/').split('?')[0];
-  const arq = ARQS.get(url);
-  if (arq && (req.method === 'GET' || req.method === 'HEAD')) {
-    const cab = { 'Content-Type': arq.tipo, 'Cache-Control': 'no-cache', ETag: arq.etag, Vary: 'Accept-Encoding' };
-    if (String(req.headers['if-none-match'] || '').includes(arq.etag)) { res.writeHead(304, cab); res.end(); return; }
+  if ((req.method === 'GET' || req.method === 'HEAD') && (url === '/' || url === '/index.html' || url === '/jogo')) {
+    const cab = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ETag: ETAG, Vary: 'Accept-Encoding' };
+    if (String(req.headers['if-none-match'] || '').includes(ETAG)) { res.writeHead(304, cab); res.end(); return; }
     const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
     if (gz) cab['Content-Encoding'] = 'gzip';
-    const corpo = gz ? arq.gz : arq.buf;
-    cab['Content-Length'] = corpo.length;
-    res.writeHead(200, cab); res.end(req.method === 'HEAD' ? undefined : corpo); return;
+    cab['Content-Length'] = (gz ? HTML_GZ : HTML).length;
+    res.writeHead(200, cab); res.end(req.method === 'HEAD' ? undefined : gz ? HTML_GZ : HTML); return;
   }
   if (url === '/estado') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -338,8 +335,8 @@ setInterval(() => {
 srv.listen(PORTA, '0.0.0.0', () => {
   const ips = [];
   for (const l of Object.values(os.networkInterfaces())) for (const e of l || []) if (e.family === 'IPv4' || e.family === 4) if (!e.internal) ips.push(e.address);
-  console.log('\n  DBD-SUPER-NORMAL — servidor multiplayer');
-  console.log('  Jogo: index.html + ' + ORDEM.length + ' partes em js/');
+  console.log('\n  DISTRITO SOMBRIO — servidor multiplayer');
+  console.log('  Jogo: ' + path.basename(ARQ));
   if (process.env.RENDER_EXTERNAL_URL) { console.log('\n  Rodando no Render. Link do jogo: ' + process.env.RENDER_EXTERNAL_URL + '\n'); return; }
   console.log('\n  Abra no navegador de cada jogador (mesma rede Wi-Fi):');
   for (const ip of ips) console.log('     http://' + ip + ':' + PORTA);
