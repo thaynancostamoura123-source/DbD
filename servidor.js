@@ -166,6 +166,7 @@ class Sala {
     humS.forEach((j, i) => j.ator = i);
     if (humK) humK.ator = 5;
     const cfg = { seed: crypto.randomInt(1, 2 ** 31 - 1), sobs, assassino: humK ? humK.ch : crypto.randomInt(N_ASS), humanos: this.jog.map(j => j.ator), dif: this.dif, difs: this.difs.slice() };
+    cfg.pucks = []; for (const j of humS) cfg.pucks[j.ator] = j.pk || [];
     this.sv = new W.Servidor(cfg); const hash = W.hashMapa();
     for (const j of this.jog) { const a = this.sv.atores[j.ator]; a.in.fila = 0; a.lat = 0.03; j.pronto = false; j.completo = false; j.ultIn = Date.now(); }
     const nomes = {}; for (const j of this.jog) nomes[j.ator] = j.nome;
@@ -268,6 +269,7 @@ function recebe(j, m) {
     case 'escolha': if (S) S.escolhe(j, m.papel, m.ch); break;
     case 'dif': if (S && S.fase === 'sala' && j === S.host) { S.dif = Math.floor(num(m.d, 0, 2)); S.difs.fill(S.dif); S.enviaSala(); } break; // todos os bots
     case 'difbot': if (S && S.fase === 'sala' && j === S.host) { S.difs[Math.floor(num(m.i, 0, 5))] = Math.floor(num(m.d, 0, 2)); S.enviaSala(); } break; // um bot (0-4 sobreviventes, 5 assassino)
+    case 'pucks': if (S && S.fase === 'sala' && Array.isArray(m.pk)) j.pk = m.pk.filter((p, i, l) => Array.isArray(p) && typeof p[0] === 'string' && l.findIndex(q => q && q[0] === p[0]) === i).slice(0, 4).map(p => [p[0], Math.floor(num(p[1], 1, 3))]); break;
     case 'iniciar': if (S) S.inicia(j); break;
     case 'pronto': if (S && S.fase !== 'sala') j.pronto = true; break;
     case 'pong': { const r = Date.now() - num(m.c, 0, 1e15); if (r >= 0 && r < 5000) { j.rtt = j.rtt ? j.rtt * 0.7 + r * 0.3 : r; if (S && S.sv && j.ator >= 0) S.sv.atores[j.ator].lat = j.rtt / 2000; } break; }

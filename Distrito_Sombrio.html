@@ -946,7 +946,7 @@ class Servidor {
     for (const a of this.atores) { const i = a.in; i.acao = i.atk = i.poder = i.soltar = false; }
     const lim = this.t - 10;
     if (this.marcas.length && this.marcas[0].t < lim) this.marcas = this.marcas.filter(m => m.t > lim);
-    if (this.sangue.length && this.sangue[0].t < this.t - 14) this.sangue = this.sangue.filter(m => m.t > this.t - 14);
+    if (this.sangue.some(m => m.t < this.t - 14)) this.sangue = this.sangue.filter(m => m.t > this.t - 14);
     if (this.ruidos.length && this.ruidos[0].t < this.t - 4) this.ruidos = this.ruidos.filter(m => m.t > this.t - 4);
   }
 
@@ -1493,7 +1493,7 @@ class Servidor {
       // rastros: só deixam marcas (arranhões ao correr e sangue) os sobreviventes feridos; saudáveis não deixam nada
       if (s.st === E.FER && !s.armario && s.sp > 3.3) { s.marcaT -= dt; if (s.marcaT <= 0) { s.marcaT = 0.3; this.marcas.push({ x: s.x + rnd(-0.4, 0.4), y: s.y, z: s.z + rnd(-0.4, 0.4), t: this.t, r: RND() * 6.28 }); } }
       if ((s.st === E.FER || s.st === E.CAIDO) && !s.armario) {
-        s.sangueT -= dt; if (s.sangueT <= 0) { s.sangueT = s.st === E.CAIDO ? 2 : 1.1; this.sangue.push({ x: s.x + rnd(-0.3, 0.3), y: s.y, z: s.z + rnd(-0.3, 0.3), t: this.t }); }
+        s.sangueT -= dt; if (s.sangueT <= 0) { s.sangueT = s.st === E.CAIDO ? 2 : 1.1; this.sangue.push({ x: s.x + rnd(-0.3, 0.3), y: s.y, z: s.z + rnd(-0.3, 0.3), t: this.t - 14 * (s.pk && s.pk.per ? s.pk.per * 0.25 : 0) }); }
         s.gemT -= dt; if (s.gemT <= 0) { s.gemT = rnd(3.5, 6); this.evento('gemido', { a: s.id, x: s.x, y: s.y, z: s.z }); }
       }
       // fuga pelos portões
@@ -1538,7 +1538,7 @@ class Servidor {
           ag: a.in.agacha ? 1 : 0, db: r2(a.debate), tg: r2(a.tg), es: a.estagio, tn: a.tentativas, sg: r2(a.sangra), cu: r2(a.cura), lv: r2(a.levanta),
           rc: r2(a.recup), qd: r2(a.queda), pr: r2(a.pressa), am: ref(a.armario), gh: ref(a.gancho), po: ref(a.por), ca: ref(a.carregando),
           te: a.teste ? { tipo: a.teste.tipo, ini: a.teste.ini, dur: a.teste.dur, z0: a.teste.z0, zl: a.teste.zl, gl: a.teste.gl } : null,
-          rv: r2(a.revelado), pc: r2(a.poderCd), cd: r2(a.cd), le: r2(a.lento), lV: a.lentoV, at: r2(a.atord), ec: a.emCaca ? 1 : 0, mi: a.mira ? 1 : 0, ba: a.balas | 0, pt: r2(a.in.pitch || 0) };
+          rv: r2(a.revelado), pc: r2(a.poderCd), cd: r2(a.cd), le: r2(a.lento), lV: a.lentoV, at: r2(a.atord), ec: a.emCaca ? 1 : 0, mi: a.mira ? 1 : 0, ba: a.balas | 0, pt: r2(a.in.pitch || 0), vm: r2(a.vm || 1), au: a.au | 0, ph: a.ph || '', km: a.karma | 0, sc: a.semCura || 0 };
       }),
       g: this.ger.map(g => [r2(g.p), g.feito ? 1 : 0, g.regr ? 1 : 0, g.ocup.map(o => o ? o.id : -1)]),
       p: this.pal.map(p => [p.st, r2(p.t)]), j: this.jan.map(w => w.bloq > 0 ? r2(w.bloq) : 0),
@@ -1574,7 +1574,7 @@ class Servidor {
       a.acao = d.ac ? Object.assign(d.ac, { alvo: R(d.ac.al) }) : null;
       if (a !== eu) a.in.agacha = !!d.ag;
       a.debate = d.db; a.tg = d.tg; a.estagio = d.es; a.tentativas = d.tn; a.sangra = d.sg; a.cura = d.cu; a.levanta = d.lv;
-      a.recup = d.rc; a.queda = d.qd; a.pressa = d.pr; a.armario = R(d.am); a.gancho = R(d.gh); a.por = R(d.po); a.carregando = R(d.ca);
+      a.vm = d.vm; a.au = d.au; a.ph = d.ph; a.karma = d.km; a.semCura = d.sc; a.recup = d.rc; a.queda = d.qd; a.pressa = d.pr; a.armario = R(d.am); a.gancho = R(d.gh); a.por = R(d.po); a.carregando = R(d.ca);
       a.teste = d.te; a.revelado = d.rv; a.poderCd = d.pc; a.cd = d.cd; a.lento = d.le; a.lentoV = d.lV; a.atord = d.at; a.emCaca = !!d.ec;
       a.mira = !!d.mi; a.balas = d.ba | 0; if (a !== eu) a.in.pitch = d.pt || 0;
     });
@@ -1987,6 +1987,124 @@ function rodaBots(sv, dt) {
   for (const a of sv.atores) if (a.bot !== undefined || a.ehBot) { a.ehBot = true; if (a.k) botAssassino(sv, a, dt); else botSobrevivente(sv, a, dt); }
 }
 
+
+// ============================================================ PUCKS
+const PUCKS = {
+ fam: ['Familiarizado', 'Você e os sobreviventes no alcance veem a aura uns dos outros (90/100/120 m).'],
+ par: ['Parcerias Formadas', '15/10/5 s no mesmo gerador criam um parceiro: aura mútua, gerador +3/5/7%, cura mútua +25/50/75%, +30% de velocidade por 8/10/12 s após golpe. Gancho desativa (45 s).'],
+ ins: ['Instinto', 'Assassino a 20 m: vê a aura dele e corre +40% por 5/7/9 s (recarga 40 s).'],
+ man: ['Manobra Evasiva', 'Pula janelas 30/45/60% mais rápido (recarga 50 s).'],
+ adr: ['Adrenalina', 'Após pular janela, +20/25/30% de velocidade por 5/6/7 s (recarga 50 s).'],
+ sal: ['Salvador', 'Após desenganchar: cura +45/60/75% e gerador -15/10/5% por 60 s.'],
+ kar: ['Karma', 'Após desenganchar, libera sair sozinho do gancho (2x). Depois fica sem cura por 120/90/60 s.'],
+ per: ['Perseverança', 'Poças de sangue somem 25/50/75% antes; no gancho vê todos.'],
+ gru: ['Controle de Grupo', '2+ no gerador: +3/5/7% por pessoa para todos (acumula).'],
+ cam: ['Mesmo Caminho', 'Aliados a 15/20/25 m e você ganham +3/5/7% de velocidade (acumula).'],
+ cri: ['Estado Crítico', 'Levanta 45/60/75% mais rápido; cura +5/10/15% por ferido.'],
+ lig: ['Me Ligue de Volta', 'Quem você curou leva golpe: aura mútua por 40/50/60 s e sua cura +30/40/50%.']
+};
+(() => {
+ const P = Servidor.prototype, V = (a, id, v) => a.pk && a.pk[id] ? v[a.pk[id] - 1] : 0;
+ const orig = {}; for (const n of ['passo', 'velocidade', 'iniciaAcao', 'processaAcao', 'opcoesS', 'atualizaGeradores', 'acerta', 'pendura', 'desengancha']) orig[n] = P[n];
+ const d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z, a.y - b.y);
+ const prep = sv => { if (sv._pk) return; sv._pk = 1; sv.S.forEach((a, i) => {
+   a.pk = {}; for (const [id, n] of ((sv.cfg.pucks || [])[i] || []).slice(0, 4)) if (PUCKS[id]) a.pk[id] = Math.max(1, Math.min(3, n | 0));
+   Object.assign(a, { cdP: {}, lig: {}, tj: {}, parc: null, cp: 0, ajud: 0, karma: 0, usos: 0, semCura: 0, salv: 0, instA: 0, instOk: true, adrA: 0, hitA: 0 }); }); };
+ const pronto = (sv, a, id) => a.pk && a.pk[id] && !(a.cdP[id] > sv.t);
+
+ P.passo = function (dt) {
+  prep(this); const t = this.t, K = this.K, vivos = this.S.filter(a => a.st < E.MORTO);
+  for (const a of this.S) { a.vm = 1; a.au = 0; }
+  const ver = (a, b) => { a.au |= 1 << b.id; };
+  for (const a of vivos) {
+   for (const o of vivos) if (o !== a) {
+    if (a.pk.fam && d(a, o) <= V(a, 'fam', [90, 100, 120])) { ver(a, o); ver(o, a); }
+    if (a.pk.cam && d(a, o) <= V(a, 'cam', [15, 20, 25])) { o.vm += V(a, 'cam', [.03, .05, .07]); a.perto = true; }
+    if (a.lig[o.id] > t) { ver(a, o); ver(o, a); }
+    if (a.st === E.GANCHO && a.pk.per) ver(a, o);
+    if (pronto(this, a, 'par') && !a.parc && o.st < E.GANCHO && a.acao && o.acao && a.acao.tipo === 'consertar' && o.acao.tipo === 'consertar' && a.acao.alvo === o.acao.alvo) {
+     a.tj[o.id] = (a.tj[o.id] || 0) + dt; if (a.tj[o.id] >= V(a, 'par', [15, 10, 5])) a.parc = o; }
+   }
+   if (a.perto) { a.vm += V(a, 'cam', [.03, .05, .07]); a.perto = false; }
+   if (a.parc) { ver(a, a.parc); ver(a.parc, a); }
+   if (a.pk.ins) {
+    if (d(a, K) > 20) a.instOk = true;
+    else if (a.instOk && pronto(this, a, 'ins') && a.st < E.CAIDO) { a.instOk = false; a.instA = t + V(a, 'ins', [5, 7, 9]); a.cdP.ins = t + 40; }
+    if (a.instA > t) { ver(a, K); a.vm += .4; }
+   }
+   if (a.adrA > t) a.vm += V(a, 'adr', [.2, .25, .3]);
+   if (a.hitA > t) a.vm += .3;
+  }
+  for (const a of this.S) {
+   const h = []; for (const id in a.pk) { const cd = a.cdP[id] - t; h.push(PUCKS[id][0] + ' ' + a.pk[id] + (cd > 0 ? ' · ' + Math.ceil(cd) + 's' : '')); }
+   if (a.karma) h.push('Karma pronto'); if (a.semCura > t) h.push('Sem cura ' + Math.ceil(a.semCura - t) + 's');
+   a.ph = h.join('\n');
+  }
+  orig.passo.call(this, dt);
+  for (const a of this.S) if (a.st === E.SAUD && a.ajud) { a.cp |= a.ajud; a.ajud = 0; }
+ };
+ P.velocidade = function (a) { const v = orig.velocidade.call(this, a); return !a.k && a.st <= E.FER && !(a.recup > 0 || a.queda > 0) ? v * (a.vm || 1) : v; };
+ P.opcoesS = function (a, L) {
+  if (a.st === E.GANCHO && a.karma && !a.teste) { L.push({ tipo: 'escapar', rot: 'Karma: soltar-se' }); return; }
+  orig.opcoesS.call(this, a, L);
+  for (let i = L.length - 1; i >= 0; i--) if (L[i].tipo === 'curar' && (a.semCura > this.t || L[i].alvo.semCura > this.t)) L.splice(i, 1);
+ };
+ P.iniciaAcao = function (a) {
+  const ok = orig.iniciaAcao.call(this, a), ac = a.acao;
+  if (ok && ac && ac.tipo === 'pular' && !ac.pal && !a.k && pronto(this, a, 'man')) { ac.dur /= 1 + V(a, 'man', [.3, .45, .6]); a.cdP.man = this.t + 50; }
+  return ok;
+ };
+ P.processaAcao = function (a, dt) {
+  const ac = a.acao; if (!ac || a.k || !a.pk) return orig.processaAcao.call(this, a, dt);
+  if (ac.tipo === 'escapar' && a.karma && ac.t + dt >= ac.dur) {
+   a.acao = null; a.karma = 0; a.usos++; a.semCura = this.t + V(a, 'kar', [120, 90, 60]); this.desengancha(a, null); return; }
+  const al = ac.alvo, campo = ac.tipo === 'curar' ? 'cura' : ac.tipo === 'levantar' ? 'levanta' : null, antes = campo ? al[campo] : 0;
+  orig.processaAcao.call(this, a, dt);
+  if (campo && a.acao === ac) {
+   let m = 1;
+   if (campo === 'cura') {
+    if (a.parc === al || al.parc === a) m += Math.max(a.parc === al ? V(a, 'par', [.25, .5, .75]) : 0, al.parc === a ? V(al, 'par', [.25, .5, .75]) : 0);
+    if (a.salv > this.t) m += V(a, 'sal', [.45, .6, .75]);
+    m += V(a, 'cri', [.05, .1, .15]) * this.S.filter(o => o !== a && (o.st === E.FER || o.st === E.CAIDO)).length;
+    if (Object.values(a.lig).some(x => x > this.t)) m += V(a, 'lig', [.3, .4, .5]);
+    a.ajud |= 0; al.ajud |= 1 << a.id;
+   } else m += V(a, 'cri', [.45, .6, .75]);
+   al[campo] = antes + (al[campo] - antes) * m;
+  }
+  if (ac.tipo === 'pular' && !ac.pal && !a.acao && pronto(this, a, 'adr')) { a.adrA = this.t + V(a, 'adr', [5, 6, 7]); a.cdP.adr = this.t + 50; }
+ };
+ P.atualizaGeradores = function (dt) {
+  for (const g of this.ger) {
+   if (g.feito) continue;
+   const w = g.ocup.filter(o => o && o.acao && o.acao.tipo === 'consertar' && o.acao.alvo === g), n = w.length; if (!n) continue;
+   const grupo = n > 1 ? n * w.reduce((s, a) => s + V(a, 'gru', [.03, .05, .07]), 0) : 0;
+   let extra = 0;
+   for (const a of w) {
+    extra += grupo;
+    extra += Math.max(0, ...w.map(o => a.parc === o ? V(a, 'par', [.03, .05, .07]) : o.parc === a ? V(o, 'par', [.03, .05, .07]) : 0));
+    if (a.salv > this.t) extra -= V(a, 'sal', [.15, .1, .05]);
+   }
+   g.p += dt / T_GER * [0, 1, .85, .75, .65][n] * extra;
+  }
+  orig.atualizaGeradores.call(this, dt);
+ };
+ P.acerta = function (s, k) {
+  const st = s.st; orig.acerta.call(this, s, k); if (s.st === st || !s.pk) return;
+  for (const h of this.S) {
+   if (h.parc && (h === s || h.parc === s)) { h.hitA = h.parc.hitA = this.t + V(h, 'par', [8, 10, 12]); }
+   if (h !== s && h.pk.lig && (s.cp & (1 << h.id))) h.lig[s.id] = this.t + V(h, 'lig', [40, 50, 60]);
+  }
+ };
+ P.pendura = function (k, h) {
+  const v = k.carregando; orig.pendura.call(this, k, h); if (!v.pk) return;
+  for (const a of this.S) if (a.parc && (a === v || a.parc === v)) { a.parc = null; a.tj = {}; a.cdP.par = this.t + 45; }
+ };
+ P.desengancha = function (v, q) {
+  orig.desengancha.call(this, v, q); if (!q || !q.pk) return;
+  if (q.pk.sal) q.salv = this.t + 60;
+  if (q.pk.kar && q.usos < 2) q.karma = 1;
+ };
+})();
 /*COMPARTILHADO>>*/
 // =====================================================================
 // 6. RENDERIZAÇÃO — WebGL puro (sem bibliotecas). Cenário estático em um
@@ -3379,6 +3497,7 @@ function iniciaPartida() {
   setTimeout(() => {
     RND = Math.random;
     const cfg = J.papel === 0 ? { sobs: ordemSobs(), assassino: J.kBot, jogador: 0, dif: J.dif, difs: J.difs.slice(), mapa: J.mapa } : { sobs: [0, 1, 2, 3, 4], assassino: J.escK, jogador: 5, dif: J.dif, difs: J.difs.slice(), mapa: J.mapa };
+    if (J.papel === 0) cfg.pucks = [J.pk.filter(Boolean)];
     const sv = J.sv = new Servidor(cfg); J.eu = sv.atores[cfg.jogador];
     R.montaCenario(sv);
     J.tela = 'jogo'; J.pausa = false; J.vel = 1; J.fimT = -1; J.esp = null; J.notifs = []; J.flash = []; J.acc = 0; J.texto = {};
@@ -3634,6 +3753,7 @@ function montaDinamico(t) {
       }
     }
     if (sv.energia) for (const g of sv.por) if (!g.aberto) { x.reset().t(g.sx, 0, g.sz); A.caixa(x.m, 0, 1.4, 0, 0.3, 1.4, 0.3, [1, 0.8, 0.2], 1); }
+    for (const o of sv.atores) if (o !== eu && (eu.au & (1 << o.id)) && o.st < E.MORTO) { const c = o.k ? [1, 0.1, 0.1] : [0.2, 0.9, 1]; (o.k ? desenhaAtor : desenhaPose)(A, x, o, t, sv, { pele: c, cabelo: c, camisa: c, calca: c, extra: c }); }
     if (eu.revelado > 0) { x.reset().t(eu.x, eu.y, eu.z); A.caixa(x.m, 0, 1, 0, 0.5, 1, 0.5, [1, 0.1, 0.1], 1); }
     if (J.medo > 0 && eu.st <= E.CAIDO) coracaoNoPeito(A, x, eu, t);
   } else {
@@ -4186,6 +4306,28 @@ function telaCheia() {
 addEventListener('pointerup', telaCheia, true);
 addEventListener('keydown', e => { if (e.key !== 'Escape') telaCheia(); }, true);
 
+
+// ---------- PUCKS: tela de sala, auras e HUD
+J.pk = []; try { J.pk = JSON.parse(localStorage.getItem('pucks')) || []; } catch (e) {}
+let pkSala = '';
+const enviaPk = () => { try { localStorage.setItem('pucks', JSON.stringify(J.pk)); } catch (e) {} if (ON.sala) ON.envia({ t: 'pucks', pk: J.pk.filter(Boolean) }); };
+const montaSalaBase = montaSala;
+montaSala = function () {
+  montaSalaBase();
+  let box = $('pucks'); if (!box) { box = document.createElement('div'); box.id = 'pucks'; $('desc').after(box); }
+  const assassino = ON.sala ? (ON.sala.jog.find(j => j.id === ON.sala.voce) || {}).papel === 1 : J.papel === 1;
+  box.style.display = assassino ? 'none' : '';
+  box.innerHTML = '<b>Pucks (até 4)</b>' + [0, 1, 2, 3].map(i => { const [id, n] = J.pk[i] || ['', 3];
+    return `<div style="display:flex;gap:6px;margin-top:6px"><select data-s="${i}" style="flex:1;padding:6px"><option value="">— vazio —</option>${Object.entries(PUCKS).map(([k, p]) => `<option value="${k}" ${k === id ? 'selected' : ''} ${J.pk.some((x, j) => j !== i && x && x[0] === k) ? 'disabled' : ''}>${p[0]}</option>`).join('')}</select><select data-n="${i}" style="padding:6px">${[1, 2, 3].map(v => `<option value="${v}" ${v === n ? 'selected' : ''}>Nv ${v}</option>`).join('')}</select></div>${id ? `<small style="opacity:.75">${PUCKS[id][1]}</small>` : ''}`; }).join('');
+  for (const s of box.querySelectorAll('select')) s.onchange = () => { const i = +(s.dataset.s ?? s.dataset.n), id = box.querySelector(`[data-s="${i}"]`).value; J.pk[i] = id ? [id, +box.querySelector(`[data-n="${i}"]`).value] : null; enviaPk(); montaSala(); };
+  if (ON.sala && pkSala !== ON.sala.codigo) { pkSala = ON.sala.codigo; enviaPk(); } else if (!ON.sala) pkSala = '';
+};
+const hudBase = hud;
+hud = function (t) {
+  hudBase(t);
+  let el = $('hPk'); if (!el) { el = document.createElement('div'); el.id = 'hPk'; el.style.cssText = 'position:fixed;left:8px;top:40%;font:600 11px sans-serif;white-space:pre;color:#e2b04a;text-shadow:0 0 4px #000;pointer-events:none;z-index:5'; document.body.appendChild(el); }
+  el.textContent = J.tela === 'jogo' && J.eu && !J.eu.k ? J.eu.ph || '' : '';
+};
 </script>
 </body>
 </html>
