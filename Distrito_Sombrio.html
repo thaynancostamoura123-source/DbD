@@ -241,6 +241,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 <section id="tPausa" class="tela"><div class="caixa">
   <h2>Pausado</h2>
+  <div id="pkPausa"></div>
   <div class="acoes" style="flex-direction:column"><button class="btn" id="pCont">Continuar</button><button class="btn sec" id="pAjuda">Como jogar</button><button class="btn sec" id="pSom">Som: ligado</button><button class="btn perigo" id="pSair">Abandonar partida</button></div>
 </div></section>
 
@@ -1742,6 +1743,7 @@ function botSobrevivente(sv, a, dt) {
   i.mx = i.mz = 0; i.corre = true; i.agacha = false; i.pref = null; i.debateCont = false;
   if (a.st >= E.MORTO) return;
   if (a.st === E.CARR) { i.debateCont = true; return; }
+  if (a.st === E.GANCHO && a.karma && !a.acao && !a.teste && RND() < dt * 0.5) { i.acao = true; return; }
   if (a.st === E.GANCHO) { if (a.estagio === 1 && a.tentativas > 0 && !a.acao && a.tg < 40 && RND() < dt * 0.02) i.acao = true; return; }
   const dK = dist2(a, K), dy = Math.abs(a.y - K.y);
   const veK = (dK < 10 && dy < 2) || (dK < 32 && visao(a.x, a.y + 1.5, a.z, K.x, K.y + 1.8, K.z));
@@ -2008,7 +2010,14 @@ const PUCKS = {
  const orig = {}; for (const n of ['passo', 'velocidade', 'iniciaAcao', 'processaAcao', 'opcoesS', 'atualizaGeradores', 'acerta', 'pendura', 'desengancha']) orig[n] = P[n];
  const d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z, a.y - b.y);
  const prep = sv => { if (sv._pk) return; sv._pk = 1; sv.S.forEach((a, i) => {
-   a.pk = {}; for (const [id, n] of ((sv.cfg.pucks || [])[i] || []).slice(0, 4)) if (PUCKS[id]) a.pk[id] = Math.max(1, Math.min(3, n | 0));
+   let lista = (sv.cfg.pucks || [])[i] || [];
+   if (a.bot && !lista.length) {   // bot sem pucks: sorteia 4 pucks diferentes com níveis aleatórios (sem mexer no RND da partida)
+    let z = sv.cfg.seed ? ((sv.cfg.seed + 7919 * (i + 1)) >>> 0) : 0;
+    const r = () => sv.cfg.seed ? ((z = (Math.imul(z, 1664525) + 1013904223) >>> 0) / 4294967296) : Math.random();
+    const ids = Object.keys(PUCKS); lista = [];
+    for (let n = 0; n < 4; n++) lista.push([ids.splice(Math.floor(r() * ids.length), 1)[0], 1 + Math.floor(r() * 3)]);
+   }
+   a.pk = {}; for (const [id, n] of lista.slice(0, 4)) if (PUCKS[id]) a.pk[id] = Math.max(1, Math.min(3, n | 0));
    Object.assign(a, { cdP: {}, lig: {}, tj: {}, parc: null, cp: 0, ajud: 0, karma: 0, usos: 0, semCura: 0, salv: 0, instA: 0, instOk: true, adrA: 0, hitA: 0 }); }); };
  const pronto = (sv, a, id) => a.pk && a.pk[id] && !(a.cdP[id] > sv.t);
 
@@ -4375,11 +4384,51 @@ const ICONES = {
   shoe: '<path d="M10 9l5-5c2 0 2 5 4 7l4 6c3 2 7 3 6 7-3 4-9 3-13-1L8 13zM17 14l3-1M19 18l3-1M2 18h7M4 23h9"/>',
   plus: '<path d="M12 3h8v9h9v8h-9v9h-8v-9H3v-8h9z"/>'
 };
+
+// ---------- PUCKS na tela de pausa: pucks de todos os sobreviventes
+(() => { const st = document.createElement('style'); st.textContent = `
+#tPausa .caixa{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:flex-start;justify-content:center;width:min(820px,calc(100% - 28px))}
+#tPausa h2{flex-basis:100%;margin-bottom:2px}
+#pkPausa{flex:1 1 330px;min-width:0}
+#tPausa .acoes{flex:0 1 210px;margin-top:6px}
+.ppLin{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:6px;background:#ffffff0a;margin-bottom:5px}
+.ppLin.eu{outline:1px solid #e2b04a99}
+.ppNome{flex:0 0 84px;font:600 14px sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.ppIcs{display:flex;gap:4px}
+.ppIc{position:relative;width:42px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ppIc.vazio .pkHex{opacity:.35}
+.ppIc .pkNv{font-size:10px;padding:0 4px;min-width:14px;bottom:5%}
+.ppCd{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000a;color:#fff;font:700 12px sans-serif;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.ppEx{font:600 11px sans-serif;color:#e2b04a;margin-left:2px;text-align:left}
+#ppDet{min-height:54px;margin-top:6px}
+`; document.head.appendChild(st); })();
+const nomeParaPuck = Object.fromEntries(Object.entries(PUCKS).map(([k, p]) => [p[0], k]));
+// pucks de um sobrevivente: no online o cliente só recebe o texto "ph" (nome, nível e recarga), então lê dele
+function pucksDe(a) {
+  const L = [], extra = [];
+  for (const ln of (a.ph || '').split('\n')) { const m = /^(.+?) (\d)(?: · (\d+)s)?$/.exec(ln);
+    if (m && nomeParaPuck[m[1]]) L.push({ id: nomeParaPuck[m[1]], n: +m[2], cd: +m[3] || 0 }); else if (ln) extra.push(ln); }
+  if (!L.length && a.pk) for (const id in a.pk) L.push({ id, n: a.pk[id], cd: 0 });
+  return { L, extra };
+}
+function montaPausaPk() {
+  const box = $('pkPausa'); if (!box || !J.sv) return;
+  const S = J.sv.S || J.sv.atores.filter(a => !a.k);
+  box.innerHTML = '<h3 style="margin:0 0 6px">Pucks dos sobreviventes</h3>' + S.map(a => { const { L, extra } = pucksDe(a);
+    const ics = [0, 1, 2, 3].map(i => { const x = L[i]; return x
+      ? `<div class="ppIc" data-id="${x.id}" data-n="${x.n}"><div class="pkHex"><img src="${PK_IMG[x.id]}" alt=""><span class="pkNv">${x.n}</span></div>${x.cd ? `<div class="ppCd">${x.cd}s</div>` : ''}</div>`
+      : '<div class="ppIc vazio"><div class="pkHex"></div></div>'; }).join('');
+    return `<div class="ppLin ${a === J.eu ? 'eu' : ''}"><div class="ppNome">${a.nome.split(' ')[0]}${a === J.eu ? ' (você)' : ''}</div><div class="ppIcs">${ics}</div>${extra.length ? `<div class="ppEx">${extra.join('<br>')}</div>` : ''}</div>`; }).join('')
+    + '<div id="ppDet" class="pkDica">Toque numa puck para ver o que ela faz.</div>';
+  for (const ic of box.querySelectorAll('.ppIc[data-id]')) ic.onclick = () => { const id = ic.dataset.id, n = +ic.dataset.n;
+    $('ppDet').className = 'pkDesc'; $('ppDet').innerHTML = `<b>${PUCKS[id][0]}</b> · Nv ${n}<br>` + PUCKS[id][1].replace(/\{([^}]+)\}/g, (_, v) => '<b style="color:#e2b04a">' + v.split('/')[n - 1] + '</b>'); };
+}
+const pausaBase = pausa;
+pausa = function (v) { pausaBase(v); if (v && J.pausa) montaPausaPk(); };
 const hudBase = hud;
 hud = function (t) {
   hudBase(t);
-  let el = $('hPk'); if (!el) { el = document.createElement('div'); el.id = 'hPk'; el.style.cssText = 'position:fixed;left:8px;top:40%;font:600 11px sans-serif;white-space:pre;color:#e2b04a;text-shadow:0 0 4px #000;pointer-events:none;z-index:5'; document.body.appendChild(el); }
-  el.textContent = J.tela === 'jogo' && J.eu && !J.eu.k ? J.eu.ph || '' : '';
+  const velho = $('hPk'); if (velho) velho.remove();
   let bx = $('hBonus'); if (!bx) { bx = document.createElement('div'); bx.id = 'hBonus'; bx.style.cssText = 'position:fixed;right:calc(8px + env(safe-area-inset-right,0px));top:calc(60px + env(safe-area-inset-top,0px));display:flex;gap:6px;pointer-events:none;z-index:5'; document.body.appendChild(bx); }
   const eu = J.eu, on = J.tela === 'jogo' && eu && !eu.k && eu.st < E.MORTO;
   const html = on ? [['gear', eu.bg], ['shoe', eu.st <= E.FER ? (eu.vm || 1) - 1 : 0], ['plus', eu.semCura > J.sv.t ? -1 : eu.bc]].filter(b => Math.round((b[1] || 0) * 100) !== 0).map(([i, v]) => `<div style="width:44px;color:#fff;text-align:center;font:700 13px sans-serif;text-shadow:0 0 3px #000,0 1px 2px #000"><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="${v > 0 ? '#3aa0ff' : '#b25cff'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONES[i]}</svg><div>${v > 0 ? '+' : ''}${Math.round(v * 100)}%</div></div>`).join('') : '';
