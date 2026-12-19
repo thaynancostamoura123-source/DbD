@@ -163,6 +163,42 @@ button{font:inherit;color:inherit;cursor:pointer}
 #carregando{position:fixed;inset:0;display:none;place-items:center;background:#06090a;z-index:40;font:700 18px Oswald,sans-serif;letter-spacing:.2em;text-transform:uppercase}
 #erro{position:fixed;inset:0;display:none;place-items:center;padding:30px;text-align:center;z-index:50;background:#06090a}
 @media (min-width:900px){#painelSala{position:absolute;right:24px;bottom:24px;width:420px;max-height:calc(100% - 100px);border:1px solid var(--linha);border-radius:6px}}
+
+/* ===== Lobby renovado: atalhos laterais e menus em janela ===== */
+#dsNav{position:fixed;z-index:24;left:calc(14px + var(--sa-l));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;pointer-events:auto}
+.dsNavBtn{width:48px;height:48px;border:1px solid #ffffff25;border-radius:5px;background:#090d0fdc;color:#e8e4da;display:grid;place-items:center;box-shadow:0 5px 18px #0008;transition:.15s;backdrop-filter:blur(8px)}
+.dsNavBtn:active{transform:scale(.94);background:#e2b04a;color:#111}
+.dsNavBtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dsNavBtn span{position:absolute;left:58px;padding:5px 8px;background:#080b0deF;border:1px solid #ffffff22;border-radius:3px;font:700 10px Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;opacity:0;transform:translateX(-4px);pointer-events:none;transition:.15s}
+.dsNavBtn:focus-visible span,.dsNavBtn:hover span{opacity:1;transform:none}
+#dsPerfil{position:fixed;z-index:24;right:calc(18px + var(--sa-r));top:calc(16px + var(--sa-t));width:42px;height:42px;border:1px solid #ffffff30;border-radius:50%;background:#090d0fdc;color:var(--tinta);display:grid;place-items:center;pointer-events:auto;box-shadow:0 4px 14px #0008}
+#dsPerfil svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#dsModal{position:fixed;inset:0;z-index:35;display:none;align-items:center;justify-content:center;padding:calc(18px + var(--sa-t)) calc(16px + var(--sa-r)) calc(18px + var(--sa-b)) calc(74px + var(--sa-l));background:#0009;backdrop-filter:blur(5px);pointer-events:auto}
+#dsModal.aberto{display:flex}
+#dsModal .dsJanela{width:min(560px,100%);max-height:min(82vh,720px);overflow:auto;background:#0b1012f5;border:1px solid #ffffff2b;border-top:3px solid var(--ambar);border-radius:5px;padding:20px;box-shadow:0 18px 60px #000b;touch-action:pan-y}
+#dsModal h2{margin:0 38px 6px 0;font:700 25px Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+#dsModal .dsSub{margin:0 0 15px;color:var(--fraco);font-size:13px}
+#dsFechar{position:absolute;right:calc(25px + var(--sa-r));top:calc(22px + var(--sa-t));width:34px;height:34px;border:1px solid #ffffff2a;border-radius:50%;background:#171d20;color:#fff;font-size:20px}
+.dsInfo{padding:14px;background:#ffffff09;border:1px solid #ffffff18;border-radius:4px;color:#d6d0c5;font-size:14px;line-height:1.5}
+.dsInfo b{color:var(--ambar)}
+.dsAcao{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.dsAcao .btn{flex:1;min-width:130px;padding:11px 13px;font-size:14px}
+#dsPuckHost #pucks{margin-top:0;text-align:left}
+#dsPuckHost .pkLinha{justify-content:flex-start}
+#dsPuckHost .pkSlot{width:min(74px,18vw)}
+#dsPuckHost .pkGrade{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:700px){
+ #dsNav{left:calc(7px + var(--sa-l));gap:6px}
+ .dsNavBtn{width:40px;height:40px}
+ .dsNavBtn svg{width:19px;height:19px}
+ .dsNavBtn span{display:none}
+ #dsPerfil{right:calc(10px + var(--sa-r));top:calc(10px + var(--sa-t));width:36px;height:36px}
+ #dsModal{padding-left:calc(56px + var(--sa-l));padding-right:calc(8px + var(--sa-r))}
+ #dsModal .dsJanela{padding:15px;max-height:78vh}
+ #dsFechar{right:calc(15px + var(--sa-r));top:calc(15px + var(--sa-t))}
+}
+@media(max-height:460px){#dsNav{gap:4px}.dsNavBtn{width:36px;height:36px}#dsModal .dsJanela{max-height:90vh}}
+
 </style>
 </head>
 <body>
@@ -207,6 +243,17 @@ button{font:inherit;color:inherit;cursor:pointer}
       <div class="linha"><span class="rot">Todos os bots</span><div class="seg" id="difs"><button data-d="0">Fácil</button><button data-d="1" class="on">Normal</button><button data-d="2">Difícil</button></div></div>
       <button class="btn" id="iniciar">Iniciar partida</button>
     </div>
+  </div>
+
+  <nav id="dsNav" aria-label="Menu do lobby">
+    <button class="dsNavBtn" data-ds="roupas" aria-label="Personalizar roupas"><svg viewBox="0 0 24 24"><path d="M8 4h8l3 4-3 2-1-2v12H9V8L8 10 5 8l3-4Z"/><path d="M9 4c0 2 1 3 3 3s3-1 3-3"/></svg><span>Personalizar</span></button>
+    <button class="dsNavBtn" data-ds="loja" aria-label="Abrir loja"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 1.9-1.4L22 8H6"/><circle cx="10" cy="21" r="1"/><circle cx="18" cy="21" r="1"/></svg><span>Loja</span></button>
+    <button class="dsNavBtn" data-ds="inventario" aria-label="Abrir inventário de Pucks"><svg viewBox="0 0 24 24"><path d="M4 7 12 3l8 4v13H4z"/><path d="M4 7l8 4 8-4M12 11v9M8 5l8 4"/></svg><span>Inventário</span></button>
+    <button class="dsNavBtn" data-ds="config" aria-label="Abrir configurações"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2Z"/></svg><span>Configurações</span></button>
+  </nav>
+  <button id="dsPerfil" aria-label="Abrir perfil"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.5-4 3-6 7-6s6.5 2 7 6"/></svg></button>
+  <div id="dsModal" role="dialog" aria-modal="true" aria-labelledby="dsTitulo">
+    <div class="dsJanela"><button id="dsFechar" aria-label="Fechar">×</button><h2 id="dsTitulo">Inventário</h2><p class="dsSub" id="dsSub">Gerencie seus equipamentos.</p><div id="dsConteudo"></div></div>
   </div>
 </section>
 
@@ -4662,6 +4709,7 @@ montaSala = function () {
   if (mostra) h += `<div class="pkDesc"><b>${PK_ALL[mostra][0]}</b>${temNivel(mostra) ? ' · Nv ' + nivelDe(sel) : ''}<br>${descr(mostra, nivelDe(sel))}</div>`;
   else if (sel == null) h += '<div class="pkDica">Toque num slot para escolher ou trocar a puck.</div>';
   box.innerHTML = h;
+  const hostPucks = $('dsPuckHost'); if (hostPucks && box.parentElement !== hostPucks) hostPucks.appendChild(box);
   for (const e of box.querySelectorAll('.pkSlot')) e.onclick = () => { const i = +e.dataset.slot; J.pkSel = J.pkSel === i ? null : i; montaSala(); };
   for (const e of box.querySelectorAll('.pkOpc')) e.onclick = () => { const k = e.dataset.id, i = J.pkSel;
     const j = [0, 1, 2, 3].find(n => n !== i && idDe(n) === k); if (j !== undefined) lista[j] = null;   // já estava em outro slot: move para este
@@ -4726,5 +4774,45 @@ hud = function (t) {
   if (bx._h !== html) bx.innerHTML = bx._h = html;
 };
 </script>
+
+<script>
+(() => {
+ const modal=$('dsModal'), titulo=$('dsTitulo'), sub=$('dsSub'), conteudo=$('dsConteudo');
+ if(!modal) return;
+ const abrir=(tipo)=>{
+   modal.classList.add('aberto');
+   if(tipo==='inventario'){
+     titulo.textContent='Inventário'; sub.textContent='Gerencie as Pucks equipadas no personagem selecionado.';
+     conteudo.innerHTML='<div id="dsPuckHost"></div><div class="dsInfo" style="margin-top:12px">As alterações feitas aqui são salvas no seu dispositivo e enviadas à sala online automaticamente.</div>';
+     montaSala();
+   } else if(tipo==='config'){
+     titulo.textContent='Configurações'; sub.textContent='Ajustes rápidos do jogo.';
+     conteudo.innerHTML='<div class="dsInfo">Áudio do jogo: <b id="dsSomEstado">'+(Som.on?'Ligado':'Desligado')+'</b></div><div class="dsAcao"><button class="btn sec" id="dsSomBtn">'+(Som.on?'Desativar som':'Ativar som')+'</button><button class="btn sec" id="dsAjudaBtn">Como jogar</button></div>';
+     $('dsSomBtn').onclick=()=>{Som.inicia();Som.liga(!Som.on);$('dsSomEstado').textContent=Som.on?'Ligado':'Desligado';$('dsSomBtn').textContent=Som.on?'Desativar som':'Ativar som';if($('mSom'))$('mSom').textContent='Som: '+(Som.on?'ligado':'desligado');if($('pSom'))$('pSom').textContent='Som: '+(Som.on?'ligado':'desligado');};
+     $('dsAjudaBtn').onclick=()=>{fechar();J.volta='tSala';mostra('tAjuda');};
+   } else if(tipo==='roupas'){
+     titulo.textContent='Personalização'; sub.textContent='Visual dos personagens.';
+     conteudo.innerHTML='<div class="dsInfo">O espaço de personalização está preparado. A troca de roupas será habilitada quando os trajes e acessórios estiverem cadastrados no jogo.<br><br><b>Nenhuma roupa foi alterada.</b></div>';
+   } else if(tipo==='loja'){
+     titulo.textContent='Loja'; sub.textContent='Personagens, roupas, acessórios e Pucks.';
+     conteudo.innerHTML='<div class="dsInfo">A loja está reservada para os conteúdos desbloqueáveis do Distrito Sombrio. Os produtos e preços ainda precisam ser cadastrados.<br><br><b>Nenhuma compra está disponível nesta versão.</b></div>';
+   } else if(tipo==='perfil'){
+     const papel=J.papel?'Assassino':'Sobrevivente';
+     const personagem=J.papel?(ASSASSINOS[J.escK]||ASSASSINOS[0]).nome:(SOBREVIVENTES[J.escS]||SOBREVIVENTES[0]).nome;
+     titulo.textContent='Perfil'; sub.textContent='Informações desta sessão.';
+     conteudo.innerHTML='<div class="dsInfo"><b>Personagem selecionado:</b> '+personagem+'<br><b>Função:</b> '+papel+'<br><b>Mapa:</b> '+(J.mapa==='fazenda'?'Coldwind Farm':'Distrito Industrial')+'<br><br>Estatísticas detalhadas e progresso de conta poderão ser adicionados quando houver sistema de perfil persistente.</div>';
+   }
+ };
+ const fechar=()=>modal.classList.remove('aberto');
+ document.querySelectorAll('[data-ds]').forEach(b=>b.addEventListener('click',()=>abrir(b.dataset.ds)));
+ $('dsPerfil').addEventListener('click',()=>abrir('perfil'));
+ $('dsFechar').addEventListener('click',fechar);
+ modal.addEventListener('click',e=>{if(e.target===modal)fechar();});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('aberto'))fechar();});
+ const salaObserver=new MutationObserver(()=>{if(!$('tSala').classList.contains('ativa'))fechar();});
+ salaObserver.observe($('tSala'),{attributes:true,attributeFilter:['class']});
+})();
+</script>
+
 </body>
 </html>
