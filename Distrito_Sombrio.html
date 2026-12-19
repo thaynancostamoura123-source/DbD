@@ -876,7 +876,7 @@ const SOBREVIVENTES = [
 const ASSASSINOS = [
   { id: 'sentinela', modelo: 'ghostface', nome: 'Ghostface', desc: 'Capuz negro, máscara pálida e uma faca de caça. Ele sempre sabe onde você está.', poder: 'Pulso', pdesc: 'Revela todos os sobreviventes num raio de 32 m por 5 s.', vel: 5.4, terror: 24, cor: 0x1c1f2a, mascara: 0xd8d2c4, olho: 0xff1a1a },
   { id: 'cacadora', modelo: 'cacadora', nome: 'A Caçadora', desc: 'Médica da peste armada com uma besta. Dá tapas de perto e atira de longe.', poder: 'Besta', pdesc: 'Um virote a cada 30 s. Aperte o poder para mirar, mova a câmera e use Atacar para atirar. Só fere sobreviventes.', vel: 5.4, terror: 24, cor: 0x3a1f1c, mascara: 0xcfc6b0, olho: 0xff9a30, esc: 1.1, soco: true }];
-const T_GER = 90, T_CURA = 12, T_LEVANTA = 8, T_PORTAO = 12, T_GANCHO = 60, T_SANGRA = 240;
+const T_GER = 180, T_CURA = 12, T_LEVANTA = 8, T_PORTAO = 12, T_GANCHO = 60, T_SANGRA = 240;
 const T_BESTA = 30, V_QUADRELA = 48; // recarga da besta (s) e velocidade do virote (m/s)
 const GOLPE = { v0: 5.4, t0: 0.12, v1: 7.2, alc: 1.55, tmax: 0.5, tr: 0.12, lh: 2.7, lm: 1.5, lvh: 2.3, lvm: 2.6 };
 const PUNHO = { v0: 4.6, t0: 0.08, v1: 6.4, alc: 1.4, tmax: 0.34, tr: 0.1, lh: 2.1, lm: 1.0, lvh: 2.3, lvm: 2.8 };
@@ -1759,6 +1759,10 @@ function botSobrevivente(sv, a, dt) {
     return;
   }
   if (a.acao) {
+    if (a.acao.tipo === 'consertar' || a.acao.tipo === 'portao') { // socorrer aliados tem prioridade sobre geradores
+      B.socT = (B.socT || 0) - dt;
+      if (B.socT <= 0) { B.socT = 0.5; const so = objetivoSocorro(sv, a, B); if (so) { sv.cancela(a); B.obj = so; B.pensa = 0.7; return; } }
+    }
     if (a.acao.cont && perigo && (dK < 8 || a.emCaca)) { i.mx = a.x - K.x; i.mz = a.z - K.z; }
     return;
   }
@@ -1793,9 +1797,23 @@ function valido(sv, a, o) {
     default: return true;
   }
 }
+// socorro: pendurados, caídos e feridos. Até 2 bots (os mais próximos) vão resgatar/levantar; 1 vai curar.
+function objetivoSocorro(sv, a, B) {
+  const K = sv.K, livres = sv.S.filter(o => o.st <= E.FER && !o.armario && o.bot);
+  const rank = (alvo, n, L = livres) => L.slice().sort((p, q) => dist2(p, alvo) - dist2(q, alvo)).slice(0, n).includes(a);
+  const outro = (o, tipo) => sv.S.some(q => q !== a && q.acao && q.acao.tipo === tipo && q.acao.alvo === o);
+  for (const o of sv.S) if (o.st === E.GANCHO && o.gancho && o !== a) {
+    const h = o.gancho;
+    if ((dist2(K, h) > 12 || K.carregando || o.tg < 25) && !outro(o, 'resgatar') && rank(h, 2)) return { tipo: 'resgatar', alvo: o, pos: { x: h.hx, y: h.y, z: h.hz }, raio: 1.3 };
+  }
+  for (const o of sv.S) if (o.st === E.CAIDO && o !== a && dist2(K, o) > 9 && !outro(o, 'levantar') && rank(o, 2)) return { tipo: 'levantar', alvo: o, pos: o, raio: 1.2 };
+  if (a.st === E.SAUD) for (const o of sv.S) if (o !== a && o.st === E.FER && dist2(o, a) < 30 && dist2(K, o) > 12 && !sv.S.some(q => q !== a && q.acao && q.acao.alvo === o) && rank(o, 1, livres.filter(q => q.st === E.SAUD))) return { tipo: 'curar', alvo: o, pos: o, raio: 1.2 };
+  return null;
+}
 function escolheObjetivo(sv, a, B) {
   const K = sv.K, livres = sv.S.filter(o => o.st <= E.FER && !o.armario && o.bot);
   const maisPerto = (alvo) => livres.slice().sort((p, q) => dist2(p, alvo) - dist2(q, alvo))[0];
+  const so = objetivoSocorro(sv, a, B); if (so) return so; // resgatar, levantar e curar vêm antes de tudo
   // fim de jogo: portões
   if (sv.energia) {
     const ab = sv.por.find(g => g.aberto);
@@ -1804,13 +1822,6 @@ function escolheObjetivo(sv, a, B) {
     if (!sv.S.some(o => o !== a && o.acao && o.acao.tipo === 'portao' && o.acao.alvo === g) || RND() < 0.5)
       return { tipo: 'portao', alvo: g, pos: { x: g.sx, y: 0, z: g.sz }, raio: 1.2 };
   }
-  // resgate
-  for (const o of sv.S) if (o.st === E.GANCHO && o.gancho) {
-    const h = o.gancho, kLonge = dist2(K, h) > 12 || K.carregando || o.tg < 20;
-    if (kLonge && maisPerto(h) === a) return { tipo: 'resgatar', alvo: o, pos: { x: h.hx, y: h.y, z: h.hz }, raio: 1.3 };
-  }
-  for (const o of sv.S) if (o.st === E.CAIDO && dist2(K, o) > 9 && maisPerto(o) === a) return { tipo: 'levantar', alvo: o, pos: o, raio: 1.2 };
-  if (a.st === E.SAUD) for (const o of sv.S) if (o !== a && o.st === E.FER && dist2(o, a) < 12 && dist2(K, o) > 14 && !sv.S.some(q => q !== a && q.acao && q.acao.alvo === o)) return { tipo: 'curar', alvo: o, pos: o, raio: 1.2 };
   if (a.st === E.FER && sv.S.some(o => o.acao && o.acao.tipo === 'curar' && o.acao.alvo === a)) return { tipo: 'aguardar', pos: a, raio: 9 };
   // gerador: perto, com poucas pessoas, longe de onde o assassino foi visto
   let m = null, ms = 1e9;
