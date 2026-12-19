@@ -167,6 +167,7 @@ class Sala {
     if (humK) humK.ator = 5;
     const cfg = { seed: crypto.randomInt(1, 2 ** 31 - 1), sobs, assassino: humK ? humK.ch : crypto.randomInt(N_ASS), humanos: this.jog.map(j => j.ator), dif: this.dif, difs: this.difs.slice() };
     cfg.pucks = []; for (const j of humS) cfg.pucks[j.ator] = j.pk || [];
+    if (humK) cfg.pucks[5] = humK.pk || [];
     this.sv = new W.Servidor(cfg); const hash = W.hashMapa();
     for (const j of this.jog) { const a = this.sv.atores[j.ator]; a.in.fila = 0; a.lat = 0.03; j.pronto = false; j.completo = false; j.ultIn = Date.now(); }
     const nomes = {}; for (const j of this.jog) nomes[j.ator] = j.nome;
