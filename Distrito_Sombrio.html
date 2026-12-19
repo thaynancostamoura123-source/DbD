@@ -199,6 +199,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 }
 @media(max-height:460px){#dsNav{gap:4px}.dsNavBtn{width:36px;height:36px}#dsModal .dsJanela{max-height:90vh}}
 
+
+.dsPuckCatalogo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;max-height:min(58vh,520px);overflow:auto;padding:2px}
+.dsPuckItem{display:flex;align-items:center;gap:9px;min-width:0;padding:8px;border:1px solid var(--linha);border-radius:5px;background:#ffffff08}
+.dsPuckImg{flex:0 0 54px;width:54px;height:60px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:#ffffff12}
+.dsPuckImg img{width:100%;height:100%;object-fit:contain}
+.dsPuckItem b{font:700 13px Oswald,sans-serif;color:var(--ambar);text-transform:uppercase}
+.dsPuckItem p{margin:3px 0 0;font-size:11px;line-height:1.3;color:var(--tinta)}
+@media(max-width:520px){.dsPuckCatalogo{grid-template-columns:1fr}.dsPuckItem p{font-size:12px}}
 </style>
 </head>
 <body>
@@ -4690,7 +4698,10 @@ montaSala = function () {
   let box = $('pucks'); if (!box) { box = document.createElement('div'); box.id = 'pucks'; $('desc').after(box); }
   const K = souAssassino(), kid = K ? (ASSASSINOS[kAtual()] || ASSASSINOS[0]).id : null, lista = K ? J.pkK : J.pk;
   const chave = K + ':' + kAtual(); if (J._pkChave !== chave) { J._pkChave = chave; J.pkSel = null; if (ON.sala) enviaPk(); } // trocou de papel ou de assassino
-  box.style.display = '';
+  // As Pucks não aparecem mais na lateral da sala: ficam somente no Inventário.
+  const inventarioAberto = $('dsModal') && $('dsModal').classList.contains('aberto') && $('dsTitulo') && $('dsTitulo').textContent === 'Inventário';
+  box.style.display = inventarioAberto ? '' : 'none';
+  if (!inventarioAberto) { if (ON.sala && pkSala !== ON.sala.codigo) { pkSala = ON.sala.codigo; enviaPk(); } else if (!ON.sala) pkSala = ''; return; }
   const esp = i => K && i === 3;
   const valido = (i, id) => !id ? false : K ? (esp(i) ? KESP[kid].includes(id) : KNORM.includes(id)) : !!PUCKS[id];
   const idDe = i => { const e = lista[i]; return e && valido(i, e[0]) ? e[0] : ''; }, nivelDe = i => (lista[i] || ['', 3])[1];
@@ -4791,11 +4802,14 @@ hud = function (t) {
      $('dsSomBtn').onclick=()=>{Som.inicia();Som.liga(!Som.on);$('dsSomEstado').textContent=Som.on?'Ligado':'Desligado';$('dsSomBtn').textContent=Som.on?'Desativar som':'Ativar som';if($('mSom'))$('mSom').textContent='Som: '+(Som.on?'ligado':'desligado');if($('pSom'))$('pSom').textContent='Som: '+(Som.on?'ligado':'desligado');};
      $('dsAjudaBtn').onclick=()=>{fechar();J.volta='tSala';mostra('tAjuda');};
    } else if(tipo==='roupas'){
-     titulo.textContent='Personalização'; sub.textContent='Visual dos personagens.';
-     conteudo.innerHTML='<div class="dsInfo">O espaço de personalização está preparado. A troca de roupas será habilitada quando os trajes e acessórios estiverem cadastrados no jogo.<br><br><b>Nenhuma roupa foi alterada.</b></div>';
+     titulo.textContent='Personalizar'; sub.textContent='Escolha o personagem e personalize sua aparência.';
+     const papel = J.papel ? 'Assassino' : 'Sobrevivente';
+     const personagem = J.papel ? (ASSASSINOS[J.escK]||ASSASSINOS[0]).nome : (SOBREVIVENTES[J.escS]||SOBREVIVENTES[0]).nome;
+     conteudo.innerHTML='<div class="dsInfo"><b>Personagem atual:</b> '+personagem+'<br><b>Categoria:</b> '+papel+'</div><div class="dsInfo" style="margin-top:10px"><b>Roupas e acessórios</b><br>As opções de vestuário ficam reunidas nesta área. Os trajes serão selecionáveis quando os modelos e variações estiverem cadastrados no jogo.</div>';
    } else if(tipo==='loja'){
-     titulo.textContent='Loja'; sub.textContent='Personagens, roupas, acessórios e Pucks.';
-     conteudo.innerHTML='<div class="dsInfo">A loja está reservada para os conteúdos desbloqueáveis do Distrito Sombrio. Os produtos e preços ainda precisam ser cadastrados.<br><br><b>Nenhuma compra está disponível nesta versão.</b></div>';
+     titulo.textContent='Loja'; sub.textContent='Veja as Pucks disponíveis. Nenhum valor de compra será exibido.';
+     const lista = Object.keys(PK_ALL).map(id => '<article class="dsPuckItem"><div class="dsPuckImg"><img src="'+(PK_IMG[id]||'')+'" alt=""></div><div><b>'+PK_ALL[id][0]+'</b><p>'+PK_ALL[id][1].replace(/\{([^}]+)\}/g,'$1')+'</p></div></article>').join('');
+     conteudo.innerHTML='<div class="dsPuckCatalogo">'+lista+'</div><div class="dsInfo" style="margin-top:10px">Catálogo informativo: sem preços e sem compras nesta versão.</div>';
    } else if(tipo==='perfil'){
      const papel=J.papel?'Assassino':'Sobrevivente';
      const personagem=J.papel?(ASSASSINOS[J.escK]||ASSASSINOS[0]).nome:(SOBREVIVENTES[J.escS]||SOBREVIVENTES[0]).nome;
