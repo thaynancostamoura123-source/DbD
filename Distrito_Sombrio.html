@@ -334,7 +334,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 //    uma lista [y0,y1,material,...]. Isso permite dois andares, túneis
 //    subterrâneos, escadas e quedas sem motor de física externo.
 // =====================================================================
-const ESC = 1.5; // tamanho do mapa (1 = original; 1,5 = 50% maior em cada direção)
+const ESC = 2.0; // Industrial ampliado: 2x em cada direção (área 4x em relação ao desenho-base)
 const CEL = 0.5, MUNDO = 104 * ESC, NG = MUNDO / CEL, OFF = MUNDO / 2, PASSO = 0.45, ALT_CORPO = 1.7;
 const RAIO = 0.3, G = 20;
 let SP = null, VER = null; // spans por célula + versão (invalida cache de navegação)
@@ -768,7 +768,53 @@ function construirMapa() {
     D(19.4, 0.025, z + 0.55, 19.58, 0.04, z + 0.95, 0x252522);
   }
 
-  O.spawnS = [[-9, -26], [-9.5, -33], [24, -19], [26, -17], [-30, 14], [-27, 15], [10, 30], [11, 34], [30, 8], [28, 13]];
+  // ---------- SEGUNDA CAMADA DE AMBIENTAÇÃO INDUSTRIAL (somente visual) ----------
+  // Pequenos focos de sucata e manutenção espalhados pelas bordas e pátios.
+  const pilhaSucata = (x, z, v = 0) => {
+    const pal = [0x4b5050, 0x5a4635, 0x34393a, 0x6a6252, 0x454747];
+    D(x - 0.72, 0.04, z - 0.42, x + 0.62, 0.22, z + 0.40, pal[v % pal.length]);
+    D(x - 0.48, 0.22, z - 0.34, x + 0.42, 0.48, z + 0.32, pal[(v + 1) % pal.length]);
+    D(x - 0.32, 0.48, z - 0.24, x + 0.54, 0.62, z + 0.23, pal[(v + 2) % pal.length]);
+    DC(x + 0.54, 0, z - 0.28, 0.20, 0.72, pal[(v + 3) % pal.length]);
+    D(x - 0.65, 0.08, z + 0.36, x - 0.15, 0.15, z + 0.62, 0x242728);
+  };
+  for (const [x, z, v] of [
+    [-45,-43,0],[-39,-44,1],[-31,-44,2],[-19,-45,3],[-7,-44,4],[7,-44,1],[18,-44,2],[31,-44,3],[42,-43,4],
+    [-45,-18,2],[-45,2,1],[-45,22,3],[-43,43,0],[-30,44,2],[-15,44,4],[0,44,1],[16,44,3],[31,44,0],[43,42,2],
+    [44,24,4],[44,5,1],[44,-17,3],[27,18,0],[12,18,2],[-12,18,4],[-28,17,1],[-22,-19,3],[11,-20,2],[28,-19,0]
+  ]) pilhaSucata(x, z, v);
+  // Pilhas de pneus, bobinas, caixas elétricas e lonas dobradas nos cantos dos pátios.
+  for (const [x, z] of [[-41,-28],[-34,-43],[-5,-43],[15,-43],[43,-36],[43,34],[-43,34],[-15,43],[8,43],[35,19]]) {
+    DC(x, 0, z, 0.42, 0.24, 0x202426);
+    DC(x, 0.24, z, 0.34, 0.20, 0x303638);
+    DC(x, 0.44, z, 0.26, 0.16, 0x202426);
+    D(x - 0.55, 0.02, z + 0.42, x + 0.55, 0.16, z + 0.72, 0x51483c);
+  }
+  // Dutos de exaustão, caixas de força e antenas de telhado (sem colisão).
+  for (const [x, z, h] of [[-41,-7,3.6],[-35,-7,4.2],[-18,-8,3.0],[-10,-4,3.5],[23,-34,3.1],[38,-34,3.8],[39,8,2.8],[28,39,3.3],[-39,37,3.0]]) {
+    DC(x, 0, z, 0.24, h, 0x34393a);
+    DC(x, h - 0.18, z, 0.34, 0.16, 0x77766d);
+    D(x - 0.42, h * 0.52, z - 0.32, x + 0.42, h * 0.52 + 0.12, z + 0.32, 0x25292b);
+    D(x - 0.08, h + 0.05, z - 0.08, x + 0.08, h + 0.48, z + 0.08, 0x4b5151);
+  }
+  // Marcas de pneu, manchas de ferrugem, pequenas poças e faixas gastas nos pátios.
+  for (let k = 0; k < 44; k++) {
+    const x = -43 + ((k * 29) % 86), z = -42 + ((k * 37) % 84);
+    if ((x > -16 && x < 16 && z > -15 && z < 16) || (x > 18 && x < 43 && z > -40 && z < 15)) continue;
+    D(x - 0.42, 0.012, z - 0.10, x + 0.42, 0.021, z + 0.10, k % 3 ? 0x292a27 : 0x34332e);
+    if (k % 2 === 0) D(x - 0.12, 0.022, z - 0.50, x + 0.12, 0.03, z + 0.50, 0x454038);
+  }
+  // Gradis visuais curtos, correntes e placas de advertência em áreas sem loops.
+  for (const [x, z, eixo] of [[-44,-30,'z'],[-44,12,'z'],[43,-5,'z'],[24,43,'x'],[-24,43,'x'],[2,-44,'x'],[34,17,'x']]) {
+    for (let n = 0; n < 5; n++) {
+      if (eixo === 'z') D(x - 0.06, 0.05, z + n * 0.72, x + 0.06, 1.05, z + n * 0.72 + 0.12, 0x3b4141);
+      else D(x + n * 0.72, 0.05, z - 0.06, x + n * 0.72 + 0.12, 1.05, z + 0.06, 0x3b4141);
+    }
+    if (eixo === 'z') D(x - 0.07, 0.82, z + 0.8, x + 0.07, 1.02, z + 2.8, 0x8a702e);
+    else D(x + 0.8, 0.82, z - 0.07, x + 2.8, 1.02, z + 0.07, 0x8a702e);
+  }
+
+  O.spawnS = [[-9, -26], [-9.5, -33], [24, -19], [26, -17], [-30, 14], [-27, 15], [10, 30], [11, 34], [30, 7.8], [28, 13]];
   O.spawnK = [[8, 7], [-34, 0], [30, -34], [-30, -32], [28, 37], [-22, 30]];
   // amplia as posições dos objetos do mapa na mesma escala
   const E2 = (o, ...k) => { for (const c of k) if (o[c] !== undefined) o[c] *= ESC; };
@@ -783,8 +829,7 @@ function construirMapa() {
 
 // =====================================================================
 // 2b. MAPA — "Coldwind Farm" (fazenda), inspirado em Dead by Daylight.
-// Mesmas ferramentas do mapa industrial, mas em coordenadas finais (sem
-// o fator ESC: este mapa já nasce no tamanho definitivo).
+// Mesmas ferramentas do mapa industrial; é ampliado no final em 50% por eixo.
 // =====================================================================
 function construirMapaFazenda() {
   gradeNova(0); // terra batida em toda a área
@@ -871,7 +916,7 @@ function construirMapaFazenda() {
   function portaoFazenda(x0, x1, sinal) {
     const zMuro = sinal < 0 ? -47 : 47, zFora = sinal < 0 ? -50 : 47.5, h = sinal < 0 ? 4 : 4;
     escava(x0, Math.min(zMuro, zFora), x1, Math.max(zMuro, zFora) + 0.5, 0, 5);
-    const g = { id: O.portoes.length, x0, x1, z0: zMuro, z1: zMuro + (sinal < 0 ? 0.5 : 0.5), x: (x0 + x1) / 2, z: zMuro + 0.25, sx: (x0 + x1) / 2 < 0 ? -1 : 1, sz: sinal < 0 ? -44.3 : 44.3, p: 0, aberto: false, sinal, anim: 0 };
+    const g = { id: O.portoes.length, x0, x1, z0: zMuro, z1: zMuro + (sinal < 0 ? 0.5 : 0.5), x: (x0 + x1) / 2, z: zMuro + 0.25, sx: (x0 + x1) / 2, sz: sinal < 0 ? -44.3 : 44.3, p: 0, aberto: false, sinal, anim: 0 };
     O.portoes.push(g);
     D(x0 - 0.5, 0, zMuro - 0.3, x0, 3.6, zMuro + 0.8, 0x4a3a28); D(x1, 0, zMuro - 0.3, x1 + 0.5, 3.6, zMuro + 0.8, 0x4a3a28);
     D(x0 - 0.5, 3.2, zMuro - 0.3, x1 + 0.5, 3.6, zMuro + 0.8, 0x4a3a28);
@@ -945,7 +990,7 @@ function construirMapaFazenda() {
   luz(-10, 8.4, 30, [1, 0.85, 0.6], 10);
 
   // ---------- MILHARAL (leste, perto do portão sul) ----------
-  for (let x = 32; x <= 42; x += 2.2) for (let z = -34; z <= -18; z += 2.4) DC(x + ((z * 7) % 3) * 0.3, 0, z, 0.06, 1.6 + ((x * 3) % 5) * 0.1, 0x5a7a30);
+  // O campo completo é construído no acabamento rural abaixo; os pontos de gameplay ficam aqui.
   FC(37, 0, -26, 0.1, 1.6, 0x4a3828); F(36.6, 1.5, -26.4, 37.4, 2.0, -25.6, 0x6a5a3c); F(36.55, 1.1, -26.55, 37.45, 1.5, -25.45, 0x8a2a24);
   gerador(37, -26, 0, 'Milharal');
   gancho(41, -20, 0, 1, 0);
@@ -1018,9 +1063,123 @@ function construirMapaFazenda() {
     }
   }
 
-  O.spawnS = [[-30, -34], [-28, -32], [-18, -14], [-14, -10], [20, 22], [17, 24], [30, -22], [33, -25], [-8, 27], [-11, 24]];
+  // ---------- CAMPOS CULTIVADOS E DETALHES DA FAZENDA (somente visual) ----------
+  // Milharal em fileiras alternadas: talos, folhas, espigas e pendões com variação de altura/cor.
+  const plantaMilho = (x, z, idx) => {
+    const h = 1.75 + ((idx * 13) % 7) * 0.13;
+    const verde = [0x526d2a,0x607b30,0x6e8134,0x4d6928][idx % 4];
+    // Caules e folhas em caixas baixas: preservam a leitura de milho sem multiplicar malhas cilíndricas.
+    D(x - 0.055, 0.02, z - 0.055, x + 0.055, h, z + 0.055, verde);
+    D(x - 0.43, 0.48 + (idx % 3) * 0.08, z - 0.045, x + 0.38, 0.56 + (idx % 3) * 0.08, z + 0.045, verde);
+    D(x - 0.045, 0.82 + (idx % 2) * 0.10, z - 0.36, x + 0.045, 0.90 + (idx % 2) * 0.10, z + 0.36, 0x6b8133);
+    D(x + 0.07, 0.86, z + 0.045, x + 0.15, 1.13, z + 0.13, idx % 3 ? 0xb2a04c : 0x9e8e3c);
+  };
+  let idMilho = 0;
+  // Talhão principal: fileiras longas com uma rua de serviço e clareiras nas interações.
+  for (let x = 27.2; x <= 46.0; x += 1.05) {
+    for (let z = -43.2; z <= -13.8; z += 1.12) {
+      const ruaDiagonal = Math.abs(x - (29.5 + (z + 43.2) * 0.36)) < 1.05;
+      const clareiraGerador = Math.hypot(x - 37, z + 26) < 2.85;
+      const clareiraGancho = Math.hypot(x - 41, z + 20) < 1.45;
+      const cruzamento = Math.abs(z + 31.5) < 0.72 && x > 31 && x < 43;
+      if (ruaDiagonal || clareiraGerador || clareiraGancho || cruzamento) continue;
+      plantaMilho(x + ((idMilho % 3) - 1) * 0.10, z + ((idMilho % 2) ? 0.08 : -0.06), idMilho++);
+    }
+  }
+  // Segundo talhão menor a oeste, com bordas irregulares e uma trilha de terra atravessando-o.
+  for (let x = -46.0; x <= -27.0; x += 1.18) {
+    for (let z = 8.0; z <= 28.5; z += 1.22) {
+      const trilha = Math.abs(z - (16.5 + (x + 46) * 0.28)) < 1.0;
+      const borda = ((Math.floor((x + 46) * 2) + Math.floor((z - 8) * 2)) % 11) === 0;
+      if (trilha || borda) continue;
+      plantaMilho(x + ((idMilho % 2) ? 0.07 : -0.07), z, idMilho++);
+    }
+  }
+  // Caminhos de terra entre os talhões e pequenas marcas de pneus.
+  for (let k = 0; k < 18; k++) {
+    const x = -44 + (k * 19 % 88), z = -42 + (k * 31 % 82);
+    D(x - 0.65, 0.016, z - 0.09, x + 0.65, 0.03, z + 0.09, k % 3 ? 0x66502e : 0x51402a);
+    if (k % 2 === 0) D(x - 0.10, 0.018, z - 0.9, x + 0.10, 0.028, z + 0.9, 0x403522);
+  }
+  // Cercas antigas decorativas ao redor de pastos e caminhos (não fecham rotas nem geram colisão).
+  const cercaVisual = (x0, z0, x1, z1, eixo) => {
+    const n = Math.max(2, Math.floor((eixo === 'x' ? x1 - x0 : z1 - z0) / 1.7));
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, x = x0 + (x1 - x0) * (eixo === 'x' ? t : 0), z = z0 + (z1 - z0) * (eixo === 'z' ? t : 0);
+      D(x - 0.07, 0.02, z - 0.07, x + 0.07, 1.05, z + 0.07, 0x4a3522);
+    }
+    if (eixo === 'x') {
+      D(x0, 0.42, z0 - 0.06, x1, 0.55, z0 + 0.06, 0x65482b);
+      D(x0, 0.82, z0 - 0.06, x1, 0.95, z0 + 0.06, 0x65482b);
+    } else {
+      D(x0 - 0.06, 0.42, z0, x0 + 0.06, 0.55, z1);
+      D(x0 - 0.06, 0.82, z0, x0 + 0.06, 0.95, z1);
+    }
+  };
+  cercaVisual(-46, 6, -26, 6, 'x'); cercaVisual(-26, 6, -26, 30, 'z');
+  cercaVisual(25, -44, 47, -44, 'x'); cercaVisual(47, -44, 47, -12, 'z');
+  cercaVisual(13, 18, 13, 32, 'z'); cercaVisual(13, 32, 31, 32, 'x');
+  // Árvores secas apenas visuais, pedras, tocos e montes de palha nas bordas do terreno.
+  const arvoreVisual = (x, z, h = 4.2) => {
+    DC(x, 0, z, 0.24, 0.55, 0x34271b);
+    DC(x, 0.45, z, 0.15, h - 0.45, 0x3a2a1d);
+    for (const [dx, dz, y, len] of [[1,0,2.4,1.25],[-1,0,3.0,1.15],[0,1,3.5,0.95],[0,-1,2.8,1.1]]) {
+      D(Math.min(x,x+dx*len)-0.07, y, Math.min(z,z+dz*len)-0.07, Math.max(x,x+dx*len)+0.07, y+0.12, Math.max(z,z+dz*len)+0.07, 0x3a2a1d);
+    }
+  };
+  for (const [x,z,h] of [[-46,-20,4.4],[-45,36,4.0],[-27,39,4.6],[-19,38,3.8],[-4,43,4.2],[10,43,4.8],[45,10,4.3],[43,-8,3.9],[8,-43,4.0],[-17,-44,4.5]]) arvoreVisual(x,z,h);
+  for (const [x,z] of [[-45,-11],[-30,36],[-19,32],[11,39],[24,39],[45,-8],[44,-39],[-44,30],[-15,-39],[8,-39]]) {
+    DC(x, 0, z, 0.32, 0.24, 0x57554a);
+    DC(x + 0.28, 0.02, z - 0.12, 0.20, 0.18, 0x777064);
+    DC(x - 0.25, 0.01, z + 0.16, 0.16, 0.14, 0x44443d);
+  }
+  // Carroça quebrada, cochos, caixas de colheita e pilhas de madeira para quebrar grandes vazios.
+  for (const [x,z] of [[-24,35],[23,39],[-43,2],[42,7],[8,-40]]) {
+    D(x - 1.15, 0.10, z - 0.52, x + 1.15, 0.34, z + 0.52, 0x50351f);
+    D(x - 0.92, 0.34, z - 0.42, x + 0.92, 0.52, z + 0.42, 0x664326);
+    DC(x - 0.82, 0.02, z + 0.62, 0.32, 0.16, 0x252522);
+    DC(x + 0.82, 0.02, z + 0.62, 0.32, 0.16, 0x252522);
+    D(x - 0.75, 0.56, z - 0.34, x - 0.62, 1.1, z + 0.34, 0x3a281b);
+    D(x + 0.62, 0.56, z - 0.34, x + 0.75, 1.1, z + 0.34, 0x3a281b);
+  }
+  for (const [x,z] of [[-43,-29],[-28,2],[-8,39],[18,38],[43,33],[45,-2],[-18,-36]]) {
+    D(x - 0.7, 0.06, z - 0.5, x + 0.7, 0.2, z + 0.5, 0x604326);
+    D(x - 0.63, 0.2, z - 0.46, x + 0.63, 0.34, z + 0.46, 0x75502d);
+    D(x - 0.56, 0.34, z - 0.42, x + 0.56, 0.47, z + 0.42, 0x4a3725);
+  }
+
+  O.spawnS = [[-30, -34], [-26.5, -32], [-18, -14], [-14, -10], [20, 22], [17, 24], [30, -22], [33, -25], [-8, 27], [-11, 24]];
   O.spawnK = [[0, 10], [10, 0], [-10, -2], [0, -16], [20, 10]];
   O.deco.push(...O.fixa);
+
+  // ---------- AMPLIAÇÃO FINAL DA COLDWIND FARM (50% em cada direção) ----------
+  // A grade é reamostrada no novo espaço; alturas e mecânicas permanecem iguais.
+  const FATOR_FAZENDA = 1.5;
+  const gradeAntiga = SP, versaoAntiga = VER;
+  const gradeAmpliada = new Array(NG * NG);
+  const versaoAmpliada = new Uint32Array(NG * NG);
+  for (let j = 0; j < NG; j++) {
+    const jOrig = ci(cw(j) / FATOR_FAZENDA);
+    for (let i = 0; i < NG; i++) {
+      const iOrig = ci(cw(i) / FATOR_FAZENDA);
+      const destino = j * NG + i, origem = jOrig * NG + iOrig;
+      gradeAmpliada[destino] = gradeAntiga[origem];
+      versaoAmpliada[destino] = versaoAntiga[origem];
+    }
+  }
+  SP = gradeAmpliada; VER = versaoAmpliada;
+  const ampliaCampos = (o, campos) => { for (const campo of campos) if (o[campo] !== undefined) o[campo] *= FATOR_FAZENDA; };
+  O.janelas.forEach(o => ampliaCampos(o, ['x','z','w']));
+  O.paletes.forEach(o => ampliaCampos(o, ['x0','z0','x1','z1','x','z']));
+  O.ganchos.forEach(o => ampliaCampos(o, ['x','z','hx','hz']));
+  O.armarios.forEach(o => ampliaCampos(o, ['x','z','fx','fz']));
+  O.cand.forEach(o => ampliaCampos(o, ['x','z']));
+  O.portoes.forEach(o => ampliaCampos(o, ['x0','x1','z0','z1','x','z','sx','sz']));
+  O.luzes.forEach(o => ampliaCampos(o, ['x','z','r']));
+  O.ocultos.forEach(o => { for (const k of [0,1,2,3]) o[k] *= FATOR_FAZENDA; });
+  O.deco.forEach(o => o.t === 'b' ? ampliaCampos(o, ['x0','z0','x1','z1']) : ampliaCampos(o, ['x','z','r']));
+  O.spawnS = O.spawnS.map(([x,z]) => [x * FATOR_FAZENDA, z * FATOR_FAZENDA]);
+  O.spawnK = O.spawnK.map(([x,z]) => [x * FATOR_FAZENDA, z * FATOR_FAZENDA]);
   return O;
 }
 
