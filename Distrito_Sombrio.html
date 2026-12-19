@@ -661,6 +661,58 @@ function construirMapa() {
   for (const [x, z] of [[20.9, 26], [20.9, 38]]) for (let y = 2; y < 6; y += 1.8) D(x, y, z - 1.5, x + 0.8, y + 0.08, z + 1.5, 0x2a2c2e);
   for (const [x, y, z, f] of [[22, 3.5, 25, 1], [32.5, 3.5, 24, 0], [28, 3.5, 32, 1], [40, 3.5, 36, 0]]) { luz(x, y, z, [1, 0.65, 0.35], 9, f); }
 
+  // ---------- ACABAMENTO INDUSTRIAL (somente visual; não altera colisões) ----------
+  // Tubulações, eletrocalhas e cabos elevados reforçam a leitura de fábrica abandonada.
+  // Permanecem acima da altura dos sobreviventes e fora dos volumes de interação.
+  const tuboX = (x0, x1, y, z, c = 0x343638, h = 0.16) => {
+    D(x0, y, z - h / 2, x1, y + h, z + h / 2, c);
+    D(x0, y - 0.08, z - h / 2 - 0.06, x1, y - 0.02, z + h / 2 + 0.06, 0x171a1b);
+  };
+  const tuboZ = (x, y, z0, z1, c = 0x343638, h = 0.16) => {
+    D(x - h / 2, y, z0, x + h / 2, y + h, z1, c);
+    D(x - h / 2 - 0.06, y - 0.08, z0, x + h / 2 + 0.06, y - 0.02, z1, 0x171a1b);
+  };
+  const tambor = (x, z, c = 0x65452f) => {
+    DC(x, 0, z, 0.34, 0.92, c);
+    D(x - 0.35, 0.18, z - 0.35, x + 0.35, 0.25, z + 0.35, 0x292b2b);
+    D(x - 0.35, 0.72, z - 0.35, x + 0.35, 0.79, z + 0.35, 0x292b2b);
+    D(x - 0.08, 0.93, z - 0.08, x + 0.08, 0.97, z + 0.08, 0x202324);
+  };
+  const mancha = (x, z, rx, rz, c = 0x171a19) => D(x - rx, 0.012, z - rz, x + rx, 0.018, z + rz, c);
+  // Eletrocalhas e tubos no alto do galpão e da fábrica central.
+  tuboX(-42, -25, 4.35, -6.2, 0x343638, 0.18);
+  tuboZ(-29.2, 4.35, -10.5, 8.5, 0x343638, 0.18);
+  tuboX(-13.5, 6.9, 4.65, -3.8, 0x3c3d3b, 0.14);
+  tuboX(21.5, 40.5, 3.05, -34.2, 0x3b3e3d, 0.2);
+  tuboZ(31.8, 3.05, -39.5, -28.5, 0x3b3e3d, 0.2);
+  tuboX(25, 43, 3.35, 5.8, 0x343638, 0.16);
+  // Suportes, abraçadeiras e pequenas luzes de manutenção.
+  for (const [x, z, y] of [[-39, -6.2, 4.2], [-32, -6.2, 4.2], [-27, -6.2, 4.2], [-29.2, -6, 4.2], [-29.2, 2, 4.2], [24, -34.2, 2.9], [32, -34.2, 2.9], [39, -34.2, 2.9]]) {
+    D(x - 0.07, y, z - 0.07, x + 0.07, y + 0.42, z + 0.07, 0x242729);
+  }
+  // Barris e sucata encostados às paredes: decoração fora dos corredores e loops.
+  tambor(-42.2, -9.1, 0x70452d); tambor(-40.8, -9.1, 0x4b5150);
+  tambor(-26.1, -9.4, 0x6a3928); tambor(42.2, -11.2, 0x5a4b32);
+  tambor(43.2, 13.2, 0x3e4d4d); tambor(19.8, -12.2, 0x6a3928);
+  // Pilhas baixas de chapas e madeira no ferro-velho, sem invadir os pontos de palete.
+  D(34.8, 0.05, -11.8, 38.8, 0.42, -10.9, 0x51483c);
+  D(35.1, 0.42, -11.7, 39.1, 0.7, -10.9, 0x394246);
+  D(34.4, 0.05, -7.8, 35.0, 0.28, -4.8, 0x674b32);
+  D(34.55, 0.28, -7.8, 35.15, 0.5, -4.8, 0x4b5150);
+  // Marcas de óleo e água em áreas de serviço, sem criar degraus ou obstáculos.
+  mancha(-39, -11, 1.5, 0.55, 0x171a19); mancha(-28, -10.2, 1.1, 0.42, 0x20201d);
+  mancha(23.5, -40, 1.1, 0.65, 0x171a19); mancha(39.5, -12.5, 1.4, 0.55, 0x171a19);
+  mancha(35, 1.5, 1.8, 0.45, 0x20201d);
+  // Faixas de segurança amarelo/desgastado junto aos equipamentos elétricos.
+  for (let x = 21.2; x < 41.5; x += 1.15) {
+    D(x, 0.025, -25.2, x + 0.52, 0.04, -25.02, 0xb18a36);
+    D(x + 0.52, 0.025, -25.2, x + 0.92, 0.04, -25.02, 0x252522);
+  }
+  for (let z = -40.5; z < -27; z += 1.2) {
+    D(19.4, 0.025, z, 19.58, 0.04, z + 0.55, 0xb18a36);
+    D(19.4, 0.025, z + 0.55, 19.58, 0.04, z + 0.95, 0x252522);
+  }
+
   O.spawnS = [[-9, -26], [-9.5, -33], [24, -19], [26, -17], [-30, 14], [-27, 15], [10, 30], [11, 34], [30, 8], [28, 13]];
   O.spawnK = [[8, 7], [-34, 0], [30, -34], [-30, -32], [28, 37], [-22, 30]];
   // amplia as posições dos objetos do mapa na mesma escala
