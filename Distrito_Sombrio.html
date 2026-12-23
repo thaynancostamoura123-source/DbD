@@ -334,7 +334,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 //    uma lista [y0,y1,material,...]. Isso permite dois andares, túneis
 //    subterrâneos, escadas e quedas sem motor de física externo.
 // =====================================================================
-const ESC = 1.5; // tamanho do mapa (1 = original; 1,5 = 50% maior em cada direção)
+const ESC = 2.0; // Industrial ampliado: 2x em cada direção (área 4x em relação ao desenho-base)
 const CEL = 0.5, MUNDO = 104 * ESC, NG = MUNDO / CEL, OFF = MUNDO / 2, PASSO = 0.45, ALT_CORPO = 1.7;
 const RAIO = 0.3, G = 20;
 let SP = null, VER = null; // spans por célula + versão (invalida cache de navegação)
@@ -448,9 +448,14 @@ function construirMapa() {
   const luz = (x, y, z, c, r, fl = 0) => O.luzes.push({ x, y, z, c, r, fl, base: c.slice() });
   function janela(x0, z0, x1, z1, y) {
     const lx = x1 - x0 > z1 - z0;
+    // Aumenta o vão em 20% no eixo longitudinal, mantendo o centro alinhado.
+    // A abertura física e a área de interação usam a mesma largura.
     const margem = Math.max(x1 - x0, z1 - z0) * 0.15;
-    if (lx) { x0 -= margem; x1 += margem; } else { z0 -= margem; z1 += margem; }
+    if (lx) { x0 -= margem; x1 += margem; }
+    else { z0 -= margem; z1 += margem; }
+    // A abertura sobe mais; no piso elevado, preserva folga para a laje acima.
     const topo = (y > 2.5 && y < 3.5) ? 2.55 : 2.8;
+    // Vão ampliado: peitoril mais baixo e altura livre para cabeça/ombros.
     escava(x0, z0, x1, z1, y + 0.65, y + topo);
     O.janelas.push({ id: O.janelas.length, x: (x0 + x1) / 2, z: (z0 + z1) / 2, y, nx: lx ? 0 : 1, nz: lx ? 1 : 0, w: Math.max(x1 - x0, z1 - z0), topo, bloq: 0, usos: [] });
   }
@@ -719,7 +724,105 @@ function construirMapa() {
   for (const [x, z] of [[20.9, 26], [20.9, 38]]) for (let y = 2; y < 6; y += 1.8) D(x, y, z - 1.5, x + 0.8, y + 0.08, z + 1.5, 0x2a2c2e);
   for (const [x, y, z, f] of [[22, 3.5, 25, 1], [32.5, 3.5, 24, 0], [28, 3.5, 32, 1], [40, 3.5, 36, 0]]) { luz(x, y, z, [1, 0.65, 0.35], 9, f); }
 
-  O.spawnS = [[-9, -26], [-9.5, -33], [24, -19], [26, -17], [-30, 14], [-27, 15], [10, 30], [11, 34], [30, 8], [28, 13]];
+  // ---------- ACABAMENTO INDUSTRIAL (somente visual; não altera colisões) ----------
+  // Tubulações, eletrocalhas e cabos elevados reforçam a leitura de fábrica abandonada.
+  // Permanecem acima da altura dos sobreviventes e fora dos volumes de interação.
+  const tuboX = (x0, x1, y, z, c = 0x343638, h = 0.16) => {
+    D(x0, y, z - h / 2, x1, y + h, z + h / 2, c);
+    D(x0, y - 0.08, z - h / 2 - 0.06, x1, y - 0.02, z + h / 2 + 0.06, 0x171a1b);
+  };
+  const tuboZ = (x, y, z0, z1, c = 0x343638, h = 0.16) => {
+    D(x - h / 2, y, z0, x + h / 2, y + h, z1, c);
+    D(x - h / 2 - 0.06, y - 0.08, z0, x + h / 2 + 0.06, y - 0.02, z1, 0x171a1b);
+  };
+  const tambor = (x, z, c = 0x65452f) => {
+    DC(x, 0, z, 0.34, 0.92, c);
+    D(x - 0.35, 0.18, z - 0.35, x + 0.35, 0.25, z + 0.35, 0x292b2b);
+    D(x - 0.35, 0.72, z - 0.35, x + 0.35, 0.79, z + 0.35, 0x292b2b);
+    D(x - 0.08, 0.93, z - 0.08, x + 0.08, 0.97, z + 0.08, 0x202324);
+  };
+  const mancha = (x, z, rx, rz, c = 0x171a19) => D(x - rx, 0.012, z - rz, x + rx, 0.018, z + rz, c);
+  // Eletrocalhas e tubos no alto do galpão e da fábrica central.
+  tuboX(-42, -25, 4.35, -6.2, 0x343638, 0.18);
+  tuboZ(-29.2, 4.35, -10.5, 8.5, 0x343638, 0.18);
+  tuboX(-13.5, 6.9, 4.65, -3.8, 0x3c3d3b, 0.14);
+  tuboX(21.5, 40.5, 3.05, -34.2, 0x3b3e3d, 0.2);
+  tuboZ(31.8, 3.05, -39.5, -28.5, 0x3b3e3d, 0.2);
+  tuboX(25, 43, 3.35, 5.8, 0x343638, 0.16);
+  // Suportes, abraçadeiras e pequenas luzes de manutenção.
+  for (const [x, z, y] of [[-39, -6.2, 4.2], [-32, -6.2, 4.2], [-27, -6.2, 4.2], [-29.2, -6, 4.2], [-29.2, 2, 4.2], [24, -34.2, 2.9], [32, -34.2, 2.9], [39, -34.2, 2.9]]) {
+    D(x - 0.07, y, z - 0.07, x + 0.07, y + 0.42, z + 0.07, 0x242729);
+  }
+  // Barris e sucata encostados às paredes: decoração fora dos corredores e loops.
+  tambor(-42.2, -9.1, 0x70452d); tambor(-40.8, -9.1, 0x4b5150);
+  tambor(-26.1, -9.4, 0x6a3928); tambor(42.2, -11.2, 0x5a4b32);
+  tambor(43.2, 13.2, 0x3e4d4d); tambor(19.8, -12.2, 0x6a3928);
+  // Pilhas baixas de chapas e madeira no ferro-velho, sem invadir os pontos de palete.
+  D(34.8, 0.05, -11.8, 38.8, 0.42, -10.9, 0x51483c);
+  D(35.1, 0.42, -11.7, 39.1, 0.7, -10.9, 0x394246);
+  D(34.4, 0.05, -7.8, 35.0, 0.28, -4.8, 0x674b32);
+  D(34.55, 0.28, -7.8, 35.15, 0.5, -4.8, 0x4b5150);
+  // Marcas de óleo e água em áreas de serviço, sem criar degraus ou obstáculos.
+  mancha(-39, -11, 1.5, 0.55, 0x171a19); mancha(-28, -10.2, 1.1, 0.42, 0x20201d);
+  mancha(23.5, -40, 1.1, 0.65, 0x171a19); mancha(39.5, -12.5, 1.4, 0.55, 0x171a19);
+  mancha(35, 1.5, 1.8, 0.45, 0x20201d);
+  // Faixas de segurança amarelo/desgastado junto aos equipamentos elétricos.
+  for (let x = 21.2; x < 41.5; x += 1.15) {
+    D(x, 0.025, -25.2, x + 0.52, 0.04, -25.02, 0xb18a36);
+    D(x + 0.52, 0.025, -25.2, x + 0.92, 0.04, -25.02, 0x252522);
+  }
+  for (let z = -40.5; z < -27; z += 1.2) {
+    D(19.4, 0.025, z, 19.58, 0.04, z + 0.55, 0xb18a36);
+    D(19.4, 0.025, z + 0.55, 19.58, 0.04, z + 0.95, 0x252522);
+  }
+
+  // ---------- SEGUNDA CAMADA DE AMBIENTAÇÃO INDUSTRIAL (somente visual) ----------
+  // Pequenos focos de sucata e manutenção espalhados pelas bordas e pátios.
+  const pilhaSucata = (x, z, v = 0) => {
+    const pal = [0x4b5050, 0x5a4635, 0x34393a, 0x6a6252, 0x454747];
+    D(x - 0.72, 0.04, z - 0.42, x + 0.62, 0.22, z + 0.40, pal[v % pal.length]);
+    D(x - 0.48, 0.22, z - 0.34, x + 0.42, 0.48, z + 0.32, pal[(v + 1) % pal.length]);
+    D(x - 0.32, 0.48, z - 0.24, x + 0.54, 0.62, z + 0.23, pal[(v + 2) % pal.length]);
+    DC(x + 0.54, 0, z - 0.28, 0.20, 0.72, pal[(v + 3) % pal.length]);
+    D(x - 0.65, 0.08, z + 0.36, x - 0.15, 0.15, z + 0.62, 0x242728);
+  };
+  for (const [x, z, v] of [
+    [-45,-43,0],[-39,-44,1],[-31,-44,2],[-19,-45,3],[-7,-44,4],[7,-44,1],[18,-44,2],[31,-44,3],[42,-43,4],
+    [-45,-18,2],[-45,2,1],[-45,22,3],[-43,43,0],[-30,44,2],[-15,44,4],[0,44,1],[16,44,3],[31,44,0],[43,42,2],
+    [44,24,4],[44,5,1],[44,-17,3],[27,18,0],[12,18,2],[-12,18,4],[-28,17,1],[-22,-19,3],[11,-20,2],[28,-19,0]
+  ]) pilhaSucata(x, z, v);
+  // Pilhas de pneus, bobinas, caixas elétricas e lonas dobradas nos cantos dos pátios.
+  for (const [x, z] of [[-41,-28],[-34,-43],[-5,-43],[15,-43],[43,-36],[43,34],[-43,34],[-15,43],[8,43],[35,19]]) {
+    DC(x, 0, z, 0.42, 0.24, 0x202426);
+    DC(x, 0.24, z, 0.34, 0.20, 0x303638);
+    DC(x, 0.44, z, 0.26, 0.16, 0x202426);
+    D(x - 0.55, 0.02, z + 0.42, x + 0.55, 0.16, z + 0.72, 0x51483c);
+  }
+  // Dutos de exaustão, caixas de força e antenas de telhado (sem colisão).
+  for (const [x, z, h] of [[-41,-7,3.6],[-35,-7,4.2],[-18,-8,3.0],[-10,-4,3.5],[23,-34,3.1],[38,-34,3.8],[39,8,2.8],[28,39,3.3],[-39,37,3.0]]) {
+    DC(x, 0, z, 0.24, h, 0x34393a);
+    DC(x, h - 0.18, z, 0.34, 0.16, 0x77766d);
+    D(x - 0.42, h * 0.52, z - 0.32, x + 0.42, h * 0.52 + 0.12, z + 0.32, 0x25292b);
+    D(x - 0.08, h + 0.05, z - 0.08, x + 0.08, h + 0.48, z + 0.08, 0x4b5151);
+  }
+  // Marcas de pneu, manchas de ferrugem, pequenas poças e faixas gastas nos pátios.
+  for (let k = 0; k < 44; k++) {
+    const x = -43 + ((k * 29) % 86), z = -42 + ((k * 37) % 84);
+    if ((x > -16 && x < 16 && z > -15 && z < 16) || (x > 18 && x < 43 && z > -40 && z < 15)) continue;
+    D(x - 0.42, 0.012, z - 0.10, x + 0.42, 0.021, z + 0.10, k % 3 ? 0x292a27 : 0x34332e);
+    if (k % 2 === 0) D(x - 0.12, 0.022, z - 0.50, x + 0.12, 0.03, z + 0.50, 0x454038);
+  }
+  // Gradis visuais curtos, correntes e placas de advertência em áreas sem loops.
+  for (const [x, z, eixo] of [[-44,-30,'z'],[-44,12,'z'],[43,-5,'z'],[24,43,'x'],[-24,43,'x'],[2,-44,'x'],[34,17,'x']]) {
+    for (let n = 0; n < 5; n++) {
+      if (eixo === 'z') D(x - 0.06, 0.05, z + n * 0.72, x + 0.06, 1.05, z + n * 0.72 + 0.12, 0x3b4141);
+      else D(x + n * 0.72, 0.05, z - 0.06, x + n * 0.72 + 0.12, 1.05, z + 0.06, 0x3b4141);
+    }
+    if (eixo === 'z') D(x - 0.07, 0.82, z + 0.8, x + 0.07, 1.02, z + 2.8, 0x8a702e);
+    else D(x + 0.8, 0.82, z - 0.07, x + 2.8, 1.02, z + 0.07, 0x8a702e);
+  }
+
+  O.spawnS = [[-9, -26], [-9.5, -33], [24, -19], [26, -17], [-30, 14], [-27, 15], [10, 30], [11, 34], [30, 7.8], [28, 13]];
   O.spawnK = [[8, 7], [-34, 0], [30, -34], [-30, -32], [28, 37], [-22, 30]];
   // amplia as posições dos objetos do mapa na mesma escala
   const E2 = (o, ...k) => { for (const c of k) if (o[c] !== undefined) o[c] *= ESC; };
@@ -734,8 +837,7 @@ function construirMapa() {
 
 // =====================================================================
 // 2b. MAPA — "Coldwind Farm" (fazenda), inspirado em Dead by Daylight.
-// Mesmas ferramentas do mapa industrial, mas em coordenadas finais (sem
-// o fator ESC: este mapa já nasce no tamanho definitivo).
+// Mesmas ferramentas do mapa industrial; é ampliado no final em 50% por eixo.
 // =====================================================================
 function construirMapaFazenda() {
   gradeNova(0); // terra batida em toda a área
@@ -752,9 +854,14 @@ function construirMapaFazenda() {
   const luz = (x, y, z, c, r, fl = 0) => O.luzes.push({ x, y, z, c, r, fl, base: c.slice() });
   function janela(x0, z0, x1, z1, y) {
     const lx = x1 - x0 > z1 - z0;
+    // Aumenta o vão em 20% no eixo longitudinal, mantendo o centro alinhado.
+    // A abertura física e a área de interação usam a mesma largura.
     const margem = Math.max(x1 - x0, z1 - z0) * 0.15;
-    if (lx) { x0 -= margem; x1 += margem; } else { z0 -= margem; z1 += margem; }
+    if (lx) { x0 -= margem; x1 += margem; }
+    else { z0 -= margem; z1 += margem; }
+    // A abertura sobe mais; no piso elevado, preserva folga para a laje acima.
     const topo = (y > 2.5 && y < 3.5) ? 2.55 : 2.8;
+    // Vão ampliado: peitoril mais baixo e altura livre para cabeça/ombros.
     escava(x0, z0, x1, z1, y + 0.65, y + topo);
     O.janelas.push({ id: O.janelas.length, x: (x0 + x1) / 2, z: (z0 + z1) / 2, y, nx: lx ? 0 : 1, nz: lx ? 1 : 0, w: Math.max(x1 - x0, z1 - z0), topo, bloq: 0, usos: [] });
   }
@@ -825,7 +932,7 @@ function construirMapaFazenda() {
   function portaoFazenda(x0, x1, sinal) {
     const zMuro = sinal < 0 ? -47 : 47, zFora = sinal < 0 ? -50 : 47.5, h = sinal < 0 ? 4 : 4;
     escava(x0, Math.min(zMuro, zFora), x1, Math.max(zMuro, zFora) + 0.5, 0, 5);
-    const g = { id: O.portoes.length, x0, x1, z0: zMuro, z1: zMuro + (sinal < 0 ? 0.5 : 0.5), x: (x0 + x1) / 2, z: zMuro + 0.25, sx: (x0 + x1) / 2 < 0 ? -1 : 1, sz: sinal < 0 ? -44.3 : 44.3, p: 0, aberto: false, sinal, anim: 0 };
+    const g = { id: O.portoes.length, x0, x1, z0: zMuro, z1: zMuro + (sinal < 0 ? 0.5 : 0.5), x: (x0 + x1) / 2, z: zMuro + 0.25, sx: (x0 + x1) / 2, sz: sinal < 0 ? -44.3 : 44.3, p: 0, aberto: false, sinal, anim: 0 };
     O.portoes.push(g);
     D(x0 - 0.5, 0, zMuro - 0.3, x0, 3.6, zMuro + 0.8, 0x4a3a28); D(x1, 0, zMuro - 0.3, x1 + 0.5, 3.6, zMuro + 0.8, 0x4a3a28);
     D(x0 - 0.5, 3.2, zMuro - 0.3, x1 + 0.5, 3.6, zMuro + 0.8, 0x4a3a28);
@@ -899,16 +1006,1584 @@ function construirMapaFazenda() {
   luz(-10, 8.4, 30, [1, 0.85, 0.6], 10);
 
   // ---------- MILHARAL (leste, perto do portão sul) ----------
-  for (let x = 32; x <= 42; x += 2.2) for (let z = -34; z <= -18; z += 2.4) DC(x + ((z * 7) % 3) * 0.3, 0, z, 0.06, 1.6 + ((x * 3) % 5) * 0.1, 0x5a7a30);
+  // O campo completo é construído no acabamento rural abaixo; os pontos de gameplay ficam aqui.
   FC(37, 0, -26, 0.1, 1.6, 0x4a3828); F(36.6, 1.5, -26.4, 37.4, 2.0, -25.6, 0x6a5a3c); F(36.55, 1.1, -26.55, 37.45, 1.5, -25.45, 0x8a2a24);
   gerador(37, -26, 0, 'Milharal');
   gancho(41, -20, 0, 1, 0);
 
-  O.spawnS = [[-30, -34], [-28, -32], [-18, -14], [-14, -10], [20, 22], [17, 24], [30, -22], [33, -25], [-8, 27], [-11, 24]];
+  // ---------- ACABAMENTO RURAL (somente visual; não altera colisões) ----------
+  // Celeiro: vigas, tábuas gastas e reforços do madeiramento.
+  for (const x of [-6.2, -3.2, 0, 3.2, 6.2]) {
+    D(x - 0.09, 0.15, -4.42, x + 0.09, 2.75, -4.28, 0x3b2417);
+    D(x - 0.09, 0.15, 4.28, x + 0.09, 2.75, 4.42, 0x3b2417);
+  }
+  for (const z of [-3.2, 0, 3.2]) {
+    D(-6.42, 0.2, z - 0.08, -6.28, 2.65, z + 0.08, 0x4b2e1b);
+    D(6.28, 0.2, z - 0.08, 6.42, 2.65, z + 0.08, 0x4b2e1b);
+  }
+  D(-6.25, 2.55, -4.43, 6.25, 2.72, -4.27, 0x281b14);
+  D(-6.25, 2.55, 4.27, 6.25, 2.72, 4.43, 0x281b14);
+  // Casa: rodapé, caixilhos e tábuas de fachada, sem fechar as janelas.
+  for (const z of [-37.5, -35.5, -33.5, -30.5]) {
+    D(-37.8, 0.22, z, -28.2, 0.34, z + 0.08, 0x4a3929);
+  }
+  D(-38.08, 0.15, -37.85, -37.91, 2.85, -27.95, 0x38291f);
+  D(-28.09, 0.15, -37.85, -27.92, 2.85, -27.95, 0x38291f);
+  // Galpão de máquinas: pilares e faixas de metal envelhecido.
+  for (const x of [21, 24, 27, 30, 33, 35]) {
+    D(x, 0.12, -11.42, x + 0.12, 4.35, -11.28, 0x4b3020);
+    D(x, 0.12, 4.28, x + 0.12, 4.35, 4.42, 0x4b3020);
+  }
+  for (let k = 0; k < 7; k++) {
+    const z = -9.8 + k * 2.1;
+    D(20.56, 0.35, z, 20.68, 3.9, z + 0.07, 0x5b4630);
+    D(35.32, 0.35, z, 35.44, 3.9, z + 0.07, 0x5b4630);
+  }
+  // Silo: anéis externos e escada vertical apenas decorativa.
+  for (const y of [1.1, 3.2, 5.3, 7.4]) {
+    DC(15.5, y, -0.5, 1.73, 0.10, 0x858b8e, 0.15);
+  }
+  D(17.12, 0.4, -0.58, 17.22, 8.0, -0.42, 0x555b5e);
+  for (const y of [0.8, 1.8, 2.8, 3.8, 4.8, 5.8, 6.8, 7.8])
+    D(16.9, y, -0.72, 17.3, y + 0.08, -0.62, 0x555b5e);
+  // Curral: travessas de madeira sobre a cerca já existente.
+  for (const x of [15, 18, 21, 24, 27, 29]) {
+    D(x, 0.55, 18.12, x + 0.12, 1.18, 18.28, 0x604326);
+    D(x, 0.55, 31.72, x + 0.12, 1.18, 31.88, 0x604326);
+  }
+  D(14.12, 0.55, 18.1, 14.28, 1.18, 31.9, 0x604326);
+  D(29.72, 0.55, 18.1, 29.88, 1.18, 31.9, 0x604326);
+  // Fardos: cordas e palha aparente, sem alterar a área de colisão.
+  for (const [x, z, deitado] of [[-24,-10,0],[-20,-14,1],[-16,-9,0],[-12,-14,1],[-22,-18,0],[-15,-19,1]]) {
+    const px = cw(ci(x)), pz = cw(ci(z));
+    if (deitado) {
+      D(px - 0.53, 0.34, pz - 0.56, px + 0.53, 0.43, pz + 0.56, 0x8f6d32);
+      D(px - 0.53, 0.72, pz - 0.56, px + 0.53, 0.81, pz + 0.56, 0x8f6d32);
+    } else {
+      D(px - 0.56, 0.34, pz - 0.53, px + 0.56, 0.43, pz + 0.53, 0x8f6d32);
+      D(px - 0.56, 0.72, pz - 0.53, px + 0.56, 0.81, pz + 0.53, 0x8f6d32);
+    }
+  }
+  // Trilhas de terra e tufos secos em pontos abertos do campo.
+  for (let k = 0; k < 28; k++) {
+    const x = -43 + (k * 17 % 83), z = -42 + (k * 29 % 84);
+    if ((x > -9 && x < 9 && z > -7 && z < 7) || (x > 19 && x < 37 && z > -13 && z < 5)) continue;
+    D(x - 0.45, 0.015, z - 0.035, x + 0.45, 0.045, z + 0.035, k % 3 ? 0x51402a : 0x66502f);
+    for (let j = 0; j < 3; j++) DC(x + (j - 1) * 0.16, 0, z + ((k + j) % 2) * 0.12, 0.035, 0.22 + j * 0.035, j % 2 ? 0x596b32 : 0x71803a);
+  }
+  // Espigas e folhas secas nas bordas do milharal, preservando a passagem central.
+  for (let x = 31; x <= 43; x += 2) {
+    for (const z of [-35, -32, -17, -14]) {
+      DC(x + 0.18, 0, z, 0.055, 1.35 + ((x + z) % 3) * 0.12, 0x687b35);
+      DC(x - 0.12, 0.35, z + 0.08, 0.045, 0.55, 0x8a873d, 0, 'x');
+    }
+  }
+
+  // ---------- CAMPOS CULTIVADOS E DETALHES DA FAZENDA (somente visual) ----------
+  // Milharal em fileiras alternadas: talos, folhas, espigas e pendões com variação de altura/cor.
+  const plantaMilho = (x, z, idx) => {
+    const h = 1.75 + ((idx * 13) % 7) * 0.13;
+    const verde = [0x526d2a,0x607b30,0x6e8134,0x4d6928][idx % 4];
+    // Caules e folhas em caixas baixas: preservam a leitura de milho sem multiplicar malhas cilíndricas.
+    D(x - 0.055, 0.02, z - 0.055, x + 0.055, h, z + 0.055, verde);
+    D(x - 0.43, 0.48 + (idx % 3) * 0.08, z - 0.045, x + 0.38, 0.56 + (idx % 3) * 0.08, z + 0.045, verde);
+    D(x - 0.045, 0.82 + (idx % 2) * 0.10, z - 0.36, x + 0.045, 0.90 + (idx % 2) * 0.10, z + 0.36, 0x6b8133);
+    D(x + 0.07, 0.86, z + 0.045, x + 0.15, 1.13, z + 0.13, idx % 3 ? 0xb2a04c : 0x9e8e3c);
+  };
+  let idMilho = 0;
+  // Talhão principal: fileiras longas com uma rua de serviço e clareiras nas interações.
+  for (let x = 27.2; x <= 46.0; x += 1.05) {
+    for (let z = -43.2; z <= -13.8; z += 1.12) {
+      const ruaDiagonal = Math.abs(x - (29.5 + (z + 43.2) * 0.36)) < 1.05;
+      const clareiraGerador = Math.hypot(x - 37, z + 26) < 2.85;
+      const clareiraGancho = Math.hypot(x - 41, z + 20) < 1.45;
+      const cruzamento = Math.abs(z + 31.5) < 0.72 && x > 31 && x < 43;
+      if (ruaDiagonal || clareiraGerador || clareiraGancho || cruzamento) continue;
+      plantaMilho(x + ((idMilho % 3) - 1) * 0.10, z + ((idMilho % 2) ? 0.08 : -0.06), idMilho++);
+    }
+  }
+  // Segundo talhão menor a oeste, com bordas irregulares e uma trilha de terra atravessando-o.
+  for (let x = -46.0; x <= -27.0; x += 1.18) {
+    for (let z = 8.0; z <= 28.5; z += 1.22) {
+      const trilha = Math.abs(z - (16.5 + (x + 46) * 0.28)) < 1.0;
+      const borda = ((Math.floor((x + 46) * 2) + Math.floor((z - 8) * 2)) % 11) === 0;
+      if (trilha || borda) continue;
+      plantaMilho(x + ((idMilho % 2) ? 0.07 : -0.07), z, idMilho++);
+    }
+  }
+  // Caminhos de terra entre os talhões e pequenas marcas de pneus.
+  for (let k = 0; k < 18; k++) {
+    const x = -44 + (k * 19 % 88), z = -42 + (k * 31 % 82);
+    D(x - 0.65, 0.016, z - 0.09, x + 0.65, 0.03, z + 0.09, k % 3 ? 0x66502e : 0x51402a);
+    if (k % 2 === 0) D(x - 0.10, 0.018, z - 0.9, x + 0.10, 0.028, z + 0.9, 0x403522);
+  }
+  // Cercas antigas decorativas ao redor de pastos e caminhos (não fecham rotas nem geram colisão).
+  const cercaVisual = (x0, z0, x1, z1, eixo) => {
+    const n = Math.max(2, Math.floor((eixo === 'x' ? x1 - x0 : z1 - z0) / 1.7));
+    for (let k = 0; k <= n; k++) {
+      const t = k / n, x = x0 + (x1 - x0) * (eixo === 'x' ? t : 0), z = z0 + (z1 - z0) * (eixo === 'z' ? t : 0);
+      D(x - 0.07, 0.02, z - 0.07, x + 0.07, 1.05, z + 0.07, 0x4a3522);
+    }
+    if (eixo === 'x') {
+      D(x0, 0.42, z0 - 0.06, x1, 0.55, z0 + 0.06, 0x65482b);
+      D(x0, 0.82, z0 - 0.06, x1, 0.95, z0 + 0.06, 0x65482b);
+    } else {
+      D(x0 - 0.06, 0.42, z0, x0 + 0.06, 0.55, z1);
+      D(x0 - 0.06, 0.82, z0, x0 + 0.06, 0.95, z1);
+    }
+  };
+  cercaVisual(-46, 6, -26, 6, 'x'); cercaVisual(-26, 6, -26, 30, 'z');
+  cercaVisual(25, -44, 47, -44, 'x'); cercaVisual(47, -44, 47, -12, 'z');
+  cercaVisual(13, 18, 13, 32, 'z'); cercaVisual(13, 32, 31, 32, 'x');
+  // Árvores secas apenas visuais, pedras, tocos e montes de palha nas bordas do terreno.
+  const arvoreVisual = (x, z, h = 4.2) => {
+    DC(x, 0, z, 0.24, 0.55, 0x34271b);
+    DC(x, 0.45, z, 0.15, h - 0.45, 0x3a2a1d);
+    for (const [dx, dz, y, len] of [[1,0,2.4,1.25],[-1,0,3.0,1.15],[0,1,3.5,0.95],[0,-1,2.8,1.1]]) {
+      D(Math.min(x,x+dx*len)-0.07, y, Math.min(z,z+dz*len)-0.07, Math.max(x,x+dx*len)+0.07, y+0.12, Math.max(z,z+dz*len)+0.07, 0x3a2a1d);
+    }
+  };
+  for (const [x,z,h] of [[-46,-20,4.4],[-45,36,4.0],[-27,39,4.6],[-19,38,3.8],[-4,43,4.2],[10,43,4.8],[45,10,4.3],[43,-8,3.9],[8,-43,4.0],[-17,-44,4.5]]) arvoreVisual(x,z,h);
+  for (const [x,z] of [[-45,-11],[-30,36],[-19,32],[11,39],[24,39],[45,-8],[44,-39],[-44,30],[-15,-39],[8,-39]]) {
+    DC(x, 0, z, 0.32, 0.24, 0x57554a);
+    DC(x + 0.28, 0.02, z - 0.12, 0.20, 0.18, 0x777064);
+    DC(x - 0.25, 0.01, z + 0.16, 0.16, 0.14, 0x44443d);
+  }
+  // Carroça quebrada, cochos, caixas de colheita e pilhas de madeira para quebrar grandes vazios.
+  for (const [x,z] of [[-24,35],[23,39],[-43,2],[42,7],[8,-40]]) {
+    D(x - 1.15, 0.10, z - 0.52, x + 1.15, 0.34, z + 0.52, 0x50351f);
+    D(x - 0.92, 0.34, z - 0.42, x + 0.92, 0.52, z + 0.42, 0x664326);
+    DC(x - 0.82, 0.02, z + 0.62, 0.32, 0.16, 0x252522);
+    DC(x + 0.82, 0.02, z + 0.62, 0.32, 0.16, 0x252522);
+    D(x - 0.75, 0.56, z - 0.34, x - 0.62, 1.1, z + 0.34, 0x3a281b);
+    D(x + 0.62, 0.56, z - 0.34, x + 0.75, 1.1, z + 0.34, 0x3a281b);
+  }
+  for (const [x,z] of [[-43,-29],[-28,2],[-8,39],[18,38],[43,33],[45,-2],[-18,-36]]) {
+    D(x - 0.7, 0.06, z - 0.5, x + 0.7, 0.2, z + 0.5, 0x604326);
+    D(x - 0.63, 0.2, z - 0.46, x + 0.63, 0.34, z + 0.46, 0x75502d);
+    D(x - 0.56, 0.34, z - 0.42, x + 0.56, 0.47, z + 0.42, 0x4a3725);
+  }
+
+  O.spawnS = [[-30, -34], [-26.5, -32], [-18, -14], [-14, -10], [20, 22], [17, 24], [30, -22], [33, -25], [-8, 27], [-11, 24]];
   O.spawnK = [[0, 10], [10, 0], [-10, -2], [0, -16], [20, 10]];
   O.deco.push(...O.fixa);
+
+  // ---------- AMPLIAÇÃO FINAL DA COLDWIND FARM (50% em cada direção) ----------
+  // A grade é reamostrada no novo espaço; alturas e mecânicas permanecem iguais.
+  const FATOR_FAZENDA = 1.5;
+  const gradeAntiga = SP, versaoAntiga = VER;
+  const gradeAmpliada = new Array(NG * NG);
+  const versaoAmpliada = new Uint32Array(NG * NG);
+  for (let j = 0; j < NG; j++) {
+    const jOrig = ci(cw(j) / FATOR_FAZENDA);
+    for (let i = 0; i < NG; i++) {
+      const iOrig = ci(cw(i) / FATOR_FAZENDA);
+      const destino = j * NG + i, origem = jOrig * NG + iOrig;
+      gradeAmpliada[destino] = gradeAntiga[origem];
+      versaoAmpliada[destino] = versaoAntiga[origem];
+    }
+  }
+  SP = gradeAmpliada; VER = versaoAmpliada;
+  const ampliaCampos = (o, campos) => { for (const campo of campos) if (o[campo] !== undefined) o[campo] *= FATOR_FAZENDA; };
+  O.janelas.forEach(o => ampliaCampos(o, ['x','z','w']));
+  O.paletes.forEach(o => ampliaCampos(o, ['x0','z0','x1','z1','x','z']));
+  O.ganchos.forEach(o => ampliaCampos(o, ['x','z','hx','hz']));
+  O.armarios.forEach(o => ampliaCampos(o, ['x','z','fx','fz']));
+  O.cand.forEach(o => ampliaCampos(o, ['x','z']));
+  O.portoes.forEach(o => ampliaCampos(o, ['x0','x1','z0','z1','x','z','sx','sz']));
+  O.luzes.forEach(o => ampliaCampos(o, ['x','z','r']));
+  O.ocultos.forEach(o => { for (const k of [0,1,2,3]) o[k] *= FATOR_FAZENDA; });
+  O.deco.forEach(o => o.t === 'b' ? ampliaCampos(o, ['x0','z0','x1','z1']) : ampliaCampos(o, ['x','z','r']));
+  O.spawnS = O.spawnS.map(([x,z]) => [x * FATOR_FAZENDA, z * FATOR_FAZENDA]);
+  O.spawnK = O.spawnK.map(([x,z]) => [x * FATOR_FAZENDA, z * FATOR_FAZENDA]);
   return O;
 }
+
+// =====================================================================
+// 3. SERVIDOR AUTORITATIVO
+//    Os clientes (jogador humano ou bot) só enviam INTENÇÕES em ator.in
+//    (direção, correr, tocar ação, atacar...). Todo resultado — acertos,
+//    reparos, capturas, resgates, estados de objetos — é decidido aqui.
+//    Em rede, esta classe roda no servidor e recebe as intenções por socket.
+// =====================================================================
+// distância do centro da janela/palete até o primeiro ponto livre de cada lado (-1 se não há: ex. janela de frente para uma parede)
+function distPouso(o, sg) {
+  const k = sg > 0 ? '_dA' : '_dB';
+  if (o.st === undefined && o[k] !== undefined) return o[k];
+  let r = -1;
+  for (let d = 0.75; d <= 1.9; d += 0.05) if (livre(o.x + o.nx * sg * d, o.z + o.nz * sg * d, o.y)) { r = d + 0.1; break; }
+  if (o.st === undefined) o[k] = r; // paletes mudam de estado: não cachear
+  return r;
+}
+const E = { SAUD: 0, FER: 1, CAIDO: 2, CARR: 3, GANCHO: 4, MORTO: 5, FUGIU: 6 };
+const NOME_EST = ['Saudável', 'Ferido', 'Caído', 'Carregado', 'No gancho', 'Sacrificado', 'Escapou'];
+const SOBREVIVENTES = [
+  { id: 'bia', modelo: 'rain', faixa: 0xd9702a, nome: 'Bia Rocha', desc: 'Mecânica da antiga fundição. Conhece cada gerador do setor.', pele: 0xa8714f, cabelo: 0x1a120c, camisa: 0xc0662a, calca: 0xa0521f, estilo: 'coque' },
+  { id: 'caio', modelo: 'rain', faixa: 0x3f8a3a, nome: 'Caio Duarte', desc: 'Entregador que cortou caminho pelo distrito na noite errada.', pele: 0xd2a07a, cabelo: 0x3a2414, camisa: 0x3f6b3a, calca: 0x2c3442, estilo: 'bone', extra: 0xa02a22 },
+  { id: 'lucia', modelo: 'rain', faixa: 0x4a90c8, nome: 'Lúcia Ferraz', desc: 'Enfermeira do posto fechado. Mãos firmes sob pressão.', pele: 0xe8c0a0, cabelo: 0x8a3a1a, camisa: 0x9fb7c4, calca: 0x5d6f7a, estilo: 'longo' },
+  { id: 'teo', modelo: 'rain', faixa: 0xe0b820, nome: 'Téo Martins', desc: 'Eletricista da subestação. Ainda usa o capacete da empresa.', pele: 0x6b4630, cabelo: 0x0d0d0d, camisa: 0xd6b030, calca: 0x3a3a40, estilo: 'capacete', extra: 0xe0c020 },
+  { id: 'nara', modelo: 'rain', faixa: 0x8a4ab8, nome: 'Nara Sol', desc: 'Estudante que veio fotografar ruínas. Não devia ter vindo.', pele: 0x8a5a3c, cabelo: 0x251610, camisa: 0x6a3f8a, calca: 0x2a2a35, estilo: 'capuz' }];
+const ASSASSINOS = [
+  { id: 'sentinela', modelo: 'ghostface', nome: 'Ghostface', desc: 'Capuz negro, máscara pálida e uma faca de caça. Ele sempre sabe onde você está.', poder: 'Pulso', pdesc: 'Revela todos os sobreviventes num raio de 32 m por 5 s.', vel: 5.4, terror: 24, cor: 0x1c1f2a, mascara: 0xd8d2c4, olho: 0xff1a1a },
+  { id: 'cacadora', modelo: 'cacadora', nome: 'A Caçadora', desc: 'Médica da peste armada com uma besta. Dá tapas de perto e atira de longe.', poder: 'Besta', pdesc: 'Um virote a cada 30 s. Aperte o poder para mirar, mova a câmera e use Atacar para atirar. Só fere sobreviventes.', vel: 5.4, terror: 24, cor: 0x3a1f1c, mascara: 0xcfc6b0, olho: 0xff9a30, esc: 1.1, soco: true }];
+const T_GER = 180, T_CURA = 12, T_LEVANTA = 8, T_PORTAO = 12, T_GANCHO = 60, T_SANGRA = 240;
+const T_BESTA = 30, V_QUADRELA = 48; // recarga da besta (s) e velocidade do virote (m/s)
+const GOLPE = { v0: 5.4, t0: 0.12, v1: 7.2, alc: 1.55, tmax: 0.5, tr: 0.12, lh: 2.7, lm: 1.5, lvh: 2.3, lvm: 2.6 };
+const PUNHO = { v0: 4.6, t0: 0.08, v1: 6.4, alc: 1.4, tmax: 0.34, tr: 0.1, lh: 2.1, lm: 1.0, lvh: 2.3, lvm: 2.8 };
+const T_SOZINHO = 35; // segundos no chão até se levantar sozinho (aliados aceleram)
+
+class Servidor {
+  constructor(cfg) {
+    this.cfg = cfg; this.dif = cfg.dif ?? 1;
+    if (cfg.seed) RND = semente(cfg.seed); // mesma semente = mesmo mapa/spawns no servidor e nos clientes
+    this.mapa = cfg.mapa === 'fazenda' ? 'fazenda' : 'industrial';
+    this.M = this.mapa === 'fazenda' ? construirMapaFazenda() : construirMapa();
+    this.t = 0; this.ev = []; this.fim = null; this.energia = false; this.colapso = -1;
+    this.marcas = []; this.sangue = []; this.ruidos = []; this.proj = []; this.pid = 0;
+    const c = this.M.cand.slice();
+    for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(RND() * (i + 1)); [c[i], c[j]] = [c[j], c[i]]; }
+    // todos os 7 geradores ficam no mapa (5 precisam ser consertados)
+    this.ger = c.map((g, i) => ({ id: i, x: g.x, z: g.z, y: g.y, nome: g.nome, p: 0, feito: false, regr: false, erro: 0, ocup: [null, null, null, null] }));
+    for (const g of this.ger) pinta(g.x - 0.5, g.z - 0.5, g.x + 0.5, g.z + 0.5, g.y, g.y + 1.0, 4);
+    this.jan = this.M.janelas; this.pal = this.M.paletes; this.gan = this.M.ganchos; this.arm = this.M.armarios; this.por = this.M.portoes;
+    this.atores = [];
+    const grupos = this.M.spawnS.slice(); const g1 = Math.floor(RND() * 5) * 2;
+    for (let i = 0; i < 5; i++) {
+      const sp = grupos[(g1 + (i < 3 ? 0 : 1)) % grupos.length];
+      this.atores.push(this.novoAtor(i, false, SOBREVIVENTES[cfg.sobs[i]], sp[0] + (i % 3 - 1) * 0.9, sp[1] + (i % 2) * 0.9));
+    }
+    const mx = this.atores.reduce((s, a) => s + a.x, 0) / 5, mz = this.atores.reduce((s, a) => s + a.z, 0) / 5;
+    const ks = this.M.spawnK.slice().sort((p, q) => Math.hypot(q[0] - mx, q[1] - mz) - Math.hypot(p[0] - mx, p[1] - mz))[0];
+    this.K = this.novoAtor(5, true, ASSASSINOS[cfg.assassino], ks[0], ks[1]);
+    this.atores.push(this.K);
+    this.S = this.atores.slice(0, 5);
+    this.K.mem = {}; this.K.caca = null; this.K.semVer = 99;
+    if (this.K.ch.id === 'cacadora') this.K.poderCd = T_BESTA;
+    const humanos = cfg.humanos || [cfg.jogador];
+    for (const a of this.atores) if (!humanos.includes(a.id)) a.bot = { rp: 0, pensa: 0, kt: -99 };
+    // dificuldade por bot: cfg.difs[0..4] = sobreviventes-bot na ordem, cfg.difs[5] = assassino-bot
+    { const dd = cfg.difs || []; let bi = 0; for (const a of this.atores) if (a.bot) { const v = a.k ? dd[5] : dd[bi++]; a.dif = (v === 0 || v === 1 || v === 2) ? v : this.dif; } }
+    const tag = (l, t) => l.forEach(o => o._t = t);
+    tag(this.atores, 'a'); tag(this.ger, 'g'); tag(this.pal, 'p'); tag(this.jan, 'j'); tag(this.gan, 'h'); tag(this.arm, 'm'); tag(this.por, 'o');
+  }
+  novoAtor(id, k, ch, x, z) {
+    return { id, k, ch, nome: ch.nome, x, z, y: 0, vy: 0, yaw: RND() * 6.28, vx: 0, vz: 0, sp: 0, st: 0, acao: null,
+      cd: 0, lento: 0, lentoV: 0, atord: 0, pressa: 0, corre: 0, queda: 0, recup: 0, cura: 0, levanta: 0, sangra: T_SANGRA,
+      estagio: 0, tg: 0, tentativas: 3, carregando: null, por: null, gancho: null, armario: null, debate: 0, teste: null, testeCd: 3,
+      revelado: 0, poderCd: 6, mira: false, balas: 0, fase: 0, marcaT: 0, sangueT: 0, gemT: 3, lutaT: 3, vistoK: false, emCaca: false,
+      in: { mx: 0, mz: 0, corre: true, agacha: false, acao: false, atk: false, atkSeg: false, poder: false, soltar: false, pitch: 0 } };
+  }
+  evento(tipo, o = {}) { this.ev.push(Object.assign({ tipo, t: this.t }, o)); }
+  ruido(x, y, z, tipo) { this.ruidos.push({ x, y, z, tipo, t: this.t }); this.evento('ruido', { x, y, z, sub: tipo }); }
+  livreParaAtor(a) { return a.st < 2 && !a.armario; }
+
+  // ------------------------------------------------------------ passo
+  passo(dt) {
+    if (this.fim) return;
+    this.t += dt;
+    for (const a of this.atores) {
+      a.cd -= dt; a.lento -= dt; a.atord -= dt; a.pressa -= dt; a.queda -= dt; a.recup -= dt; a.revelado -= dt; a.poderCd -= dt; a.testeCd -= dt;
+      if (a.in.fila > 0 && !a.in.acao) { a.in.acao = true; a.in.fila--; } // toques recebidos pela rede, um por passo
+      if (a.k && a.ch.id === 'cacadora' && !a.balas && a.poderCd <= 0) { a.balas = 1; this.evento('recarregou'); }
+      this.atualizaAtor(a, dt);
+    }
+    for (const w of this.jan) w.bloq -= dt;
+    this.separa();
+    this.atualizaProjeteis(dt);
+    this.atualizaGeradores(dt);
+    this.atualizaSobreviventes(dt);
+    this.deteccao(dt);
+    this.fimDeJogo(dt);
+    for (const a of this.atores) { const i = a.in; i.acao = i.atk = i.poder = i.soltar = false; }
+    const lim = this.t - 10;
+    if (this.marcas.length && this.marcas[0].t < lim) this.marcas = this.marcas.filter(m => m.t > lim);
+    { const lb = 14 + (this.sbx || 0); if (this.sangue.some(m => m.t < this.t - lb)) this.sangue = this.sangue.filter(m => m.t > this.t - lb); }
+    if (this.ruidos.length && this.ruidos[0].t < this.t - 4) this.ruidos = this.ruidos.filter(m => m.t > this.t - 4);
+  }
+
+  atualizaAtor(a, dt) {
+    if (a.st >= E.MORTO) return;
+    const i = a.in;
+    if (a.st === E.CARR) { // debatendo-se no ombro
+      if (i.acao) a.debate += 0.045;
+      if (i.debateCont) a.debate += dt * 0.06;
+      if (a.debate >= 1) this.libertaCarregado(a.por, true);
+      return;
+    }
+    if (a.st === E.GANCHO) {
+      if (a.acao) this.processaAcao(a, dt);
+      else if (i.acao && a.teste) this.respondeTeste(a);
+      else if (i.acao && a.estagio === 1 && a.tentativas > 0) a.acao = { tipo: 'escapar', t: 0, dur: 1.0, trava: true };
+      return;
+    }
+    if (a.acao) {
+      if (i.acao && a.teste) this.respondeTeste(a);
+      this.processaAcao(a, dt);
+      if (a.acao && a.acao.trava) { this.fisica(a, dt, 0, 0, 0); return; }
+    } else if (i.acao && !a.teste) this.iniciaAcao(a);
+    if (a.mira && (a.acao || a.carregando || a.atord > 0)) a.mira = false;
+    if (a.k && a.atord <= 0) {
+      if (i.atk) this.ataque(a);
+      if (i.poder) this.usaPoder(a);
+      if (i.soltar && a.carregando && !a.acao) this.solta(a);
+    }
+    if (a.acao && a.acao.forca) return; // ataque/investida movem o ator sozinhos
+    this.move(a, dt);
+  }
+
+  // ------------------------------------------------------------ movimento
+  velocidade(a) {
+    if (a.k) {
+      if (a.atord > 0) return 0;
+      if (a.lento > 0) return a.lentoV;
+      if (a.mira) return 2.4;
+      return a.carregando ? 4.6 : a.ch.vel;
+    }
+    if (a.recup > 0 || a.queda > 0) return 0.6;
+    if (a.st === E.CAIDO) return this.K.acao && this.K.acao.tipo === 'pegar' && this.K.acao.alvo === a ? 0 : 0.7; // preso enquanto o assassino o pega
+    if (a.pressa > 0) return 6.0;
+    if (a.in.agacha) return 1.15;
+    return a.in.corre ? 4.0 : 2.26;
+  }
+  move(a, dt) {
+    let mx = a.in.mx, mz = a.in.mz, l = Math.hypot(mx, mz);
+    if (l > 1) { mx /= l; mz /= l; l = 1; }
+    if (l > 0.15 && !a.armario && !livre(a.x, a.z, a.y)) this.desprende(a); // preso dentro de parede/objeto (ex.: vaga do gerador): empurra para fora
+    const v = this.velocidade(a) * (l > 0.15 ? 1 : 0);
+    const vx = l > 0.01 ? mx / l * v : 0, vz = l > 0.01 ? mz / l * v : 0;
+    if (a.k && typeof a.in.olhar === 'number') a.yaw = a.in.olhar; // 1ª pessoa: corpo segue a mira
+    else if (l > 0.15) {
+      const alvo = Math.atan2(mx, mz); let d = alvo - a.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+      a.yaw += clamp(d, -dt * (a.k ? 9 : 14), dt * (a.k ? 9 : 14));
+    }
+    this.fisica(a, dt, vx, vz, v);
+  }
+  desprende(a) {
+    for (let r = 0.05; r <= 1.5; r += 0.05) for (let k = 0; k < 16; k++) {
+      const an = k * Math.PI / 8, x = a.x + Math.cos(an) * r, z = a.z + Math.sin(an) * r;
+      if (livre(x, z, a.y) && Math.abs(chao(x, z, a.y) - a.y) < 0.4) { a.x = x; a.z = z; return true; }
+    }
+    return false;
+  }
+  fisica(a, dt, vx, vz, v) {
+    const x0 = a.x, z0 = a.z, n = Math.max(1, Math.ceil(Math.hypot(vx, vz) * dt / 0.2));
+    for (let k = 0; k < n; k++) {
+      const nx = a.x + vx * dt / n, nz = a.z + vz * dt / n;
+      if (livre(nx, a.z, a.y)) a.x = nx;
+      if (livre(a.x, nz, a.y)) a.z = nz;
+    }
+    a.vx = (a.x - x0) / dt; a.vz = (a.z - z0) / dt; a.sp = Math.hypot(a.vx, a.vz);
+    a.fase += a.sp * dt * 1.6;
+    a.corre = a.sp > 3.4 ? a.corre + dt : 0;
+    const g = chao(a.x, a.z, a.y);
+    if (a.y > g + 0.5 || a.vy > 0) {
+      a.vy -= G * dt; a.y += a.vy * dt;
+      if (a.y <= g) { if (a.vy < -6.5) { a.queda = a.k ? 0.6 : 0.4; this.evento('queda', { a: a.id }); } a.y = g; a.vy = 0; }
+    } else { a.y = g; a.vy = 0; }
+    return Math.hypot(a.x - x0, a.z - z0);
+  }
+  separa() {
+    const L = this.atores.filter(a => a.st < E.CARR && !a.armario && !(a.acao && a.acao.tipo === 'pular') && a.st < 5);
+    for (let p = 0; p < L.length; p++) for (let q = p + 1; q < L.length; q++) {
+      const a = L[p], b = L[q]; if (Math.abs(a.y - b.y) > 1) continue;
+      const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), m = (a.k || b.k) ? 0.75 : 0.6;
+      if (d < m && d > 1e-4) {
+        const e = (m - d) / 2, ux = dx / d, uz = dz / d;
+        if (livre(a.x - ux * e, a.z - uz * e, a.y)) { a.x -= ux * e; a.z -= uz * e; }
+        if (livre(b.x + ux * e, b.z + uz * e, b.y)) { b.x += ux * e; b.z += uz * e; }
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ objetos próximos
+  local(o, a) { // coordenadas do ator no referencial de uma janela/palete
+    const dx = a.x - o.x, dz = a.z - o.z;
+    return { n: dx * o.nx + dz * o.nz, l: dx * o.nz + dz * o.nx };
+  }
+  janelaPerto(a) {
+    let m = null, md = 9;
+    for (const w of this.jan) {
+      if (Math.abs(a.y - w.y) > 0.6) continue;
+      const c = this.local(w, a);
+      if (Math.abs(c.l) < w.w / 2 + 0.25 && Math.abs(c.n) > 0.2 && Math.abs(c.n) < 1.4 && Math.abs(c.n) < md && distPouso(w, c.n >= 0 ? -1 : 1) >= 0) { md = Math.abs(c.n); m = w; }
+    }
+    return m;
+  }
+  paletePerto(a, estado) {
+    let m = null, md = 9;
+    for (const p of this.pal) {
+      if (p.st !== estado || Math.abs(a.y - p.y) > 0.6) continue;
+      const c = this.local(p, a), len = Math.max(p.x1 - p.x0, p.z1 - p.z0);
+      if (Math.abs(c.l) < len / 2 + 0.35 && Math.abs(c.n) < 1.45 && Math.abs(c.n) < md) { md = Math.abs(c.n); m = p; }
+    }
+    return m;
+  }
+  vagaGerador(g, a) {
+    let m = -1, md = 9;
+    for (let k = 0; k < 4; k++) {
+      if (g.ocup[k] && g.ocup[k] !== a) continue;
+      const sx = g.x + [0.95, -0.95, 0, 0][k], sz = g.z + [0, 0, 0.95, -0.95][k];
+      if (!livre(sx, sz, g.y, 0.2)) continue;
+      const d = Math.hypot(a.x - sx, a.z - sz); if (d < md) { md = d; m = k; }
+    }
+    return m;
+  }
+
+  // Opções de interação contextual (usadas pela interface E pela validação)
+  listaOpcoes(a) {
+    if (a.st >= E.MORTO) return [];
+    const L = []; a.k ? this.opcoesK(a, L) : this.opcoesS(a, L); return L;
+  }
+  opcoes(a) { return this.listaOpcoes(a)[0] || null; }
+  opcoesS(a, L) {
+    if (a.st === E.GANCHO) { if (a.teste) L.push({ tipo: 'teste', rot: 'Lutar!' }); else if (a.estagio === 1 && a.tentativas > 0) L.push({ tipo: 'escapar', rot: 'Tentar se soltar (' + a.tentativas + ')' }); return; }
+    if (a.st === E.CARR) { L.push({ tipo: 'debater', rot: 'Debater-se!' }); if (L.length > 6) return; }
+    if (a.armario) { L.push({ tipo: 'sair', rot: 'Sair do armário' }); if (L.length > 6) return; }
+    if (a.st >= E.CAIDO) return;
+    for (const o of this.S) if (o !== a && o.st === E.GANCHO && Math.hypot(a.x - o.gancho.hx, a.z - o.gancho.hz) < 1.7 && Math.abs(a.y - o.gancho.y) < 1) { L.push({ tipo: 'resgatar', alvo: o, rot: 'Resgatar ' + o.nome.split(' ')[0] }); if (L.length > 6) return; }
+    for (const o of this.S) if (o !== a && o.st === E.CAIDO && dist2(a, o) < 1.5 && Math.abs(a.y - o.y) < 1) { L.push({ tipo: 'levantar', alvo: o, rot: 'Levantar ' + o.nome.split(' ')[0] }); if (L.length > 6) return; }
+    const p = this.paletePerto(a, 0); if (p) { L.push({ tipo: 'derrubar', alvo: p, rot: 'Derrubar palete' }); if (L.length > 6) return; }
+    const w = this.janelaPerto(a); if (w && !(w.bloq > 0)) { L.push({ tipo: 'pular', alvo: w, rot: 'Pular janela' }); if (L.length > 6) return; }
+    const p2 = this.paletePerto(a, 1); if (p2 && Math.abs(this.local(p2, a).n) > 0.3) { L.push({ tipo: 'pular', alvo: p2, rot: 'Pular palete', pal: true }); if (L.length > 6) return; }
+    if (this.energia) for (const g of this.por) if (!g.aberto && Math.hypot(a.x - g.sx, a.z - g.sz) < 1.5) { L.push({ tipo: 'portao', alvo: g, rot: 'Abrir portão' }); if (L.length > 6) return; }
+    for (const g of this.ger) if (!g.feito && dist2(a, g) < 1.7 && Math.abs(a.y - g.y) < 1 && this.vagaGerador(g, a) >= 0) { L.push({ tipo: 'consertar', alvo: g, rot: 'Consertar gerador' }); if (L.length > 6) return; }
+    for (const o of this.S) if (o !== a && o.st === E.FER && dist2(a, o) < 1.5 && Math.abs(a.y - o.y) < 1) { L.push({ tipo: 'curar', alvo: o, rot: 'Curar ' + o.nome.split(' ')[0] }); if (L.length > 6) return; }
+    for (const m of this.arm) if (!m.ocup && Math.hypot(a.x - m.fx, a.z - m.fz) < 1.0 && Math.abs(a.y - m.y) < 1) { L.push({ tipo: 'esconder', alvo: m, rot: 'Esconder no armário' }); if (L.length > 6) return; }
+    return;
+  }
+  opcoesK(k, L) {
+    if (k.carregando) {
+      for (const h of this.gan) if (!h.ocup && Math.hypot(k.x - h.x, k.z - h.z) < 2.0 && Math.abs(k.y - h.y) < 1.2) { L.push({ tipo: 'pendurar', alvo: h, rot: 'Pendurar no gancho' }); if (L.length > 6) return; }
+      L.push({ tipo: null, rot: 'Leve até um gancho' }); return;
+    }
+    for (const o of this.S) if (o.st === E.CAIDO && dist2(k, o) < 1.7 && Math.abs(k.y - o.y) < 1) { L.push({ tipo: 'pegar', alvo: o, rot: 'Pegar ' + o.nome.split(' ')[0] }); if (L.length > 6) return; }
+    for (const m of this.arm) if (Math.hypot(k.x - m.fx, k.z - m.fz) < 1.2 && Math.abs(k.y - m.y) < 1) { L.push({ tipo: 'abrirArm', alvo: m, rot: 'Abrir armário' }); if (L.length > 6) return; }
+    const p = this.paletePerto(k, 1); if (p) { L.push({ tipo: 'quebrar', alvo: p, rot: 'Quebrar palete' }); if (L.length > 6) return; }
+    const w = this.janelaPerto(k); if (w) { L.push({ tipo: 'pular', alvo: w, rot: 'Pular janela' }); if (L.length > 6) return; }
+    for (const g of this.ger) if (!g.feito && !g.regr && g.p > 0 && dist2(k, g) < 1.9 && Math.abs(k.y - g.y) < 1 && !g.ocup.some(Boolean)) { L.push({ tipo: 'chutar', alvo: g, rot: 'Danificar gerador' }); if (L.length > 6) return; }
+    return;
+  }
+
+  iniciaAcao(a) {
+    const L = this.listaOpcoes(a), pf = a.in.pref;
+    const o = pf ? L.find(x => x.tipo === pf.tipo && (!pf.alvo || x.alvo === pf.alvo)) : L[0];
+    if (!o || !o.tipo) return false;
+    const al = o.alvo;
+    switch (o.tipo) {
+      case 'resgatar': a.acao = { tipo: o.tipo, alvo: al, t: 0, dur: 1.2, trava: true }; a.yaw = Math.atan2(al.x - a.x, al.z - a.z); break;
+      case 'levantar': case 'curar': a.acao = { tipo: o.tipo, alvo: al, t: 0, cont: true, trava: true }; a.yaw = Math.atan2(al.x - a.x, al.z - a.z); break;
+      case 'consertar': {
+        const k = this.vagaGerador(al, a); if (k < 0) return false;
+        al.ocup[k] = a; a.x = al.x + [0.95, -0.95, 0, 0][k]; a.z = al.z + [0, 0, 0.95, -0.95][k]; a.yaw = Math.atan2(al.x - a.x, al.z - a.z);
+        a.acao = { tipo: o.tipo, alvo: al, vaga: k, t: 0, cont: true, trava: true }; break;
+      }
+      case 'portao': a.acao = { tipo: o.tipo, alvo: al, t: 0, cont: true, trava: true }; a.yaw = al.sinal < 0 ? Math.PI : 0; break;
+      case 'derrubar': {
+        const c = this.local(al, a), lado = c.n >= 0 ? 1 : -1;
+        if (Math.abs(c.n) < 0.55) { const ax = al.x + al.nx * lado * 0.6, az = al.z + al.nz * lado * 0.6; if (livre(ax, az, a.y)) { a.x = ax; a.z = az; } }
+        a.yaw = Math.atan2(-al.nx * lado, -al.nz * lado);
+        a.acao = { tipo: o.tipo, alvo: al, t: 0, dur: 0.35, trava: true, feito: false }; break;
+      }
+      case 'pular': {
+        const c = this.local(al, a), lado = c.n >= 0 ? 1 : -1, lat = clamp(c.l, -0.4, 0.4);
+        const tx = al.nz, tz = al.nx;
+        const poso = (sg, f) => { // ponto livre mais próximo do vão naquele lado (a parede ampliada/em células pode ser mais grossa que 0,75 m)
+          for (let d = 0.75; d <= 1.9; d += 0.05) for (const l of [lat, 0]) { const x = al.x + al.nx * sg * d + tx * l, z = al.z + al.nz * sg * d + tz * l; if (livre(x, z, al.y)) return { x, z }; }
+          return f;
+        };
+        const de = poso(lado, { x: al.x + al.nx * lado * 0.75 + tx * lat, z: al.z + al.nz * lado * 0.75 + tz * lat });
+        const para = poso(-lado, { x: al.x - al.nx * lado * 0.8 + tx * lat, z: al.z - al.nz * lado * 0.8 + tz * lat });
+        let dur, rap = false, media = false;
+        if (a.k) dur = 1.7;
+        else {
+          const vn = -(a.vx * al.nx + a.vz * al.nz) * lado;
+          const correndo = a.corre > 0.35;
+          rap = correndo && vn > 2.6;
+          media = correndo && !rap && vn > 1.25;
+          dur = o.pal ? (rap ? 0.55 : 1.0) : (rap ? 0.5 : media ? 0.85 : 1.15);
+        }
+        a.acao = { tipo: 'pular', alvo: al, pal: !!o.pal, de, para, y0: a.y, t: 0, dur, rap, media, trava: true };
+        a.yaw = Math.atan2(para.x - de.x, para.z - de.z);
+        if (rap) this.ruido(al.x, al.y, al.z, 'pulo');
+        this.evento('pulo', { a: a.id, rap, media, pal: !!o.pal, x: al.x, y: al.y, z: al.z });
+        if (!a.k && !o.pal) this.registraUsoJanela(al, a);
+        break;
+      }
+      case 'esconder': a.acao = { tipo: o.tipo, alvo: al, t: 0, dur: 0.8, trava: true }; al.ocup = a; al.porta = 1; this.evento('armario', { x: al.x, y: al.y, z: al.z }); if (a.corre > 0.3) this.ruido(al.x, al.y, al.z, 'armario'); break;
+      case 'sair': a.acao = { tipo: o.tipo, alvo: a.armario, t: 0, dur: 0.7, trava: true }; a.armario.porta = 1; this.evento('armario', { x: a.x, y: a.y, z: a.z }); break;
+      case 'escapar': a.acao = { tipo: o.tipo, t: 0, dur: 1.0, trava: true }; break;
+      case 'pegar': a.acao = { tipo: o.tipo, alvo: al, t: 0, dur: 1.2, trava: true }; a.yaw = Math.atan2(al.x - a.x, al.z - a.z); break;
+      case 'pendurar': a.acao = { tipo: o.tipo, alvo: al, t: 0, dur: 1.0, trava: true }; a.yaw = Math.atan2(al.x - a.x, al.z - a.z); break;
+      case 'abrirArm': a.acao = { tipo: o.tipo, alvo: al, t: 0, dur: 1.0, trava: true }; a.yaw = Math.atan2(al.x - a.x, al.z - a.z); al.porta = 1; this.evento('armario', { x: al.x, y: al.y, z: al.z }); break;
+      case 'quebrar': a.acao = { tipo: o.tipo, alvo: al, t: 0, dur: 2.4, trava: true }; a.yaw = Math.atan2(al.x - a.x, al.z - a.z); this.evento('quebrando', { x: al.x, y: al.y, z: al.z }); break;
+      case 'chutar': a.acao = { tipo: o.tipo, alvo: al, t: 0, dur: 1.8, trava: true }; a.yaw = Math.atan2(al.x - a.x, al.z - a.z); break;
+      default: return false;
+    }
+    return true;
+  }
+
+  cancela(a) {
+    const ac = a.acao; if (!ac) return;
+    if (ac.tipo === 'pular') { a.x = ac.para.x; a.z = ac.para.z; a.y = ac.y0; if (!livre(a.x, a.z, a.y)) { a.x = ac.de.x; a.z = ac.de.z; } }
+    if (ac.tipo === 'consertar') ac.alvo.ocup[ac.vaga] = null;
+    if (ac.tipo === 'esconder' && ac.alvo.ocup === a && !a.armario) ac.alvo.ocup = null;
+    a.acao = null; a.teste = null;
+  }
+
+  processaAcao(a, dt) {
+    const ac = a.acao; if (!ac) return; // a ação pode ter sido cancelada (ex.: errou o teste do gerador)
+    ac.t += dt;
+    const fimT = ac.dur && ac.t >= ac.dur;
+    const mov = Math.hypot(a.in.mx, a.in.mz) > 0.35;
+    switch (ac.tipo) {
+      case 'consertar': case 'curar': case 'levantar': case 'portao': {
+        const al = ac.alvo;
+        let ok = !mov && a.st < E.CAIDO;
+        if (ac.tipo === 'consertar') ok = ok && !al.feito;
+        if (ac.tipo === 'curar') ok = ok && al.st === E.FER && dist2(a, al) < 1.8;
+        if (ac.tipo === 'levantar') ok = ok && al.st === E.CAIDO && dist2(a, al) < 1.8;
+        if (ac.tipo === 'portao') ok = ok && !al.aberto;
+        if (!ok) { this.cancela(a); return; }
+        if (ac.tipo === 'curar') al.cura += dt / T_CURA * this.eficiencia(al, 'curar');
+        if (ac.tipo === 'levantar') al.levanta += dt / T_LEVANTA * this.eficiencia(al, 'levantar');
+        if (ac.tipo === 'portao') { al.p += dt / T_PORTAO; if (al.p >= 1) this.abrePortao(al); }
+        if (ac.tipo !== 'portao' && !a.teste && a.testeCd <= 0 && RND() < dt * 0.09) this.criaTeste(a, ac.tipo === 'consertar' ? 'ger' : 'cura');
+        return;
+      }
+      case 'pular': {
+        const f = clamp(ac.t / ac.dur, 0, 1);
+        a.x = lerp(ac.de.x, ac.para.x, f); a.z = lerp(ac.de.z, ac.para.z, f);
+        a.y = ac.y0 + Math.sin(f * Math.PI) * (ac.pal ? 0.6 : 1.18);
+        if (fimT) {
+          a.x = ac.para.x; a.z = ac.para.z; a.y = ac.y0; a.acao = null;
+          if (!livre(a.x, a.z, a.y)) { a.x = ac.de.x; a.z = ac.de.z; }
+        }
+        return;
+      }
+      case 'derrubar':
+        if (!ac.feito && ac.t > 0.15) { ac.feito = true; this.derrubaPalete(ac.alvo, a); }
+        if (fimT) a.acao = null;
+        return;
+      case 'atacar': return this.processaAtaque(a, dt);
+    }
+    if (!fimT) return;
+    a.acao = null;
+    const al = ac.alvo;
+    switch (ac.tipo) {
+      case 'resgatar': if (al.st === E.GANCHO) this.desengancha(al, a); break;
+      case 'esconder': if (a.st < E.CAIDO) { a.armario = al; a.x = al.x; a.z = al.z; } else al.ocup = null; al.porta = 0; break;
+      case 'sair': { a.armario = null; al.ocup = null; a.x = al.fx; a.z = al.fz; al.porta = 0; break; }
+      case 'escapar':
+        a.tentativas--;
+        if (RND() < 0.04) { this.desengancha(a, null); this.evento('aviso', { msg: a.nome + ' se soltou sozinho!' }); }
+        else { a.tg -= 10; this.evento('falhaEscape', { a: a.id }); if (a.tg <= 0) this.avancaEstagio(a); }
+        break;
+      case 'pegar': if (al.st === E.CAIDO && dist2(a, al) < 2.6) this.carrega(a, al); break;
+      case 'pendurar': if (a.carregando && !al.ocup) this.pendura(a, al); break;
+      case 'abrirArm': {
+        al.porta = 0;
+        const v = al.ocup;
+        if (v && v.armario === al) { v.armario = null; al.ocup = null; v.x = al.fx; v.z = al.fz; this.carrega(a, v); this.evento('aviso', { msg: v.nome + ' foi arrancado do armário!' }); }
+        break;
+      }
+      case 'quebrar': if (al.st === 1) { al.st = 2; escava(al.x0, al.z0, al.x1, al.z1, al.y, al.y + 1.05); this.evento('palQuebrada', { x: al.x, y: al.y, z: al.z }); } break;
+      case 'chutar': if (!al.feito && al.p > 0) { al.p = Math.max(0, al.p - 0.05); al.regr = true; this.evento('chute', { x: al.x, y: al.y, z: al.z }); } break;
+    }
+  }
+  eficiencia(alvo, tipo) {
+    let n = 0; for (const o of this.S) if (o.acao && o.acao.tipo === tipo && o.acao.alvo === alvo) n++;
+    return n <= 1 ? 1 : [1, 1, 0.85, 0.75, 0.65][Math.min(4, n)];
+  }
+
+  // ------------------------------------------------------------ janelas e paletes
+  registraUsoJanela(w, a) {
+    if (!(this.K.caca === a || dist2(this.K, a) < 16)) return;
+    w.usos = w.usos.filter(u => this.t - u.t < 25);
+    w.usos.push({ t: this.t, a: a.id });
+    if (w.usos.filter(u => u.a === a.id).length >= 3) { w.bloq = 15; w.usos = []; this.evento('janelaBloq', { x: w.x, y: w.y, z: w.z }); }
+  }
+  derrubaPalete(p, quem) {
+    p.st = 1; p.t = this.t;
+    const len = Math.max(p.x1 - p.x0, p.z1 - p.z0);
+    const k = this.K, c = this.local(p, k);
+    let atordoou = false;
+    if (Math.abs(c.l) < len / 2 + 0.3 && Math.abs(c.n) < 0.85 && Math.abs(k.y - p.y) < 1 && !(k.acao && k.acao.tipo === 'pular')) {
+      atordoou = true;
+      if (k.carregando) this.libertaCarregado(k, false);
+      this.cancela(k); k.acao = { tipo: 'atordoado', t: 0, dur: 2.0, trava: true }; k.atord = 2.0;
+      this.evento('atordoado', { x: k.x, y: k.y, z: k.z, msg: 'Assassino atordoado pela palete!' });
+    }
+    pinta(p.x0, p.z0, p.x1, p.z1, p.y, p.y + 1.0, 5);
+    // empurra quem ficou dentro da faixa da palete para o próprio lado
+    const ql = this.local(p, quem).n >= 0 ? 1 : -1;
+    for (const a of this.atores) {
+      if (a.st >= E.CARR || a.armario || Math.abs(a.y - p.y) > 1) continue;
+      const cc = this.local(p, a); if (Math.abs(cc.l) > len / 2 + 0.35 || Math.abs(cc.n) > 0.6) continue;
+      const lado = a === k ? -ql : (cc.n >= 0 ? 1 : -1) * (a === quem ? 0 : 1) || ql;
+      a.x = p.x + p.nx * lado * 0.65 + p.nz * cc.l; a.z = p.z + p.nz * lado * 0.65 + p.nx * cc.l;
+    }
+    this.ruido(p.x, p.y, p.z, 'palete');
+    this.evento('palete', { x: p.x, y: p.y, z: p.z, atordoou });
+  }
+
+  // ------------------------------------------------------------ ataque e poder
+  ataque(k) {
+    if (k.mira) return this.atira(k);
+    if (k.cd > 0 || k.acao || k.carregando || k.lento > 0) return;
+    k.acao = { tipo: 'atacar', t: 0, fase: 0, forca: true };
+    this.evento('swing', { x: k.x, y: k.y, z: k.z });
+  }
+  alvoAtaque(k, alc, cone) {
+    let m = null, md = 9;
+    const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw);
+    for (const s of this.S) {
+      if (s.st > E.FER || s.armario || Math.abs(s.y - k.y) > 1.3) continue;
+      const dx = s.x - k.x, dz = s.z - k.z, d = Math.hypot(dx, dz);
+      if (d > alc || d < 0.01) continue;
+      if ((dx * fx + dz * fz) / d < Math.cos(cone) && d > 0.7) continue;
+      if (!visao(k.x, k.y + 1.2, k.z, s.x, s.y + 1.0, s.z)) continue;
+      if (d < md) { md = d; m = s; }
+    }
+    return m;
+  }
+  processaAtaque(k, dt) {
+    const ac = k.acao, segura = k.in.atkSeg;
+    const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw);
+    // pequena correção de mira durante a investida
+    const l = Math.hypot(k.in.mx, k.in.mz);
+    if (typeof k.in.olhar === 'number') { let d = k.in.olhar - k.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); k.yaw += clamp(d, -dt * 3, dt * 3); }
+    else if (l > 0.2) { let d = Math.atan2(k.in.mx, k.in.mz) - k.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); k.yaw += clamp(d, -dt * 3, dt * 3); }
+    const P = k.ch.soco ? PUNHO : GOLPE;
+    if (ac.fase === 0) { this.fisica(k, dt, fx * P.v0, fz * P.v0, P.v0); if (ac.t > P.t0) { ac.fase = 1; ac.t1 = ac.t; } return; }
+    const lt = ac.t - ac.t1;
+    this.fisica(k, dt, fx * P.v1, fz * P.v1, P.v1);
+    const s = this.alvoAtaque(k, P.alc, 0.85);
+    if (s) { this.acerta(s, k); k.acao = null; k.lento = P.lh; k.lentoV = P.lvh; k.cd = P.lh; return; }
+    if (lt > P.tmax || (!segura && lt > P.tr)) { k.acao = null; k.lento = P.lm; k.lentoV = P.lvm; k.cd = P.lm; this.evento('erro', { x: k.x, y: k.y, z: k.z }); }
+  }
+  acerta(s, k) {
+    if (s.acao) this.cancela(s);
+    s.teste = null;
+    if (s.st === E.SAUD) { s.st = E.FER; s.pressa = 2.0; s.cura = 0; this.evento('golpe', { a: s.id, x: s.x, y: s.y, z: s.z, st: 1 }); }
+    else { s.st = E.CAIDO; s.levanta = 0; s.pressa = 0; this.evento('golpe', { a: s.id, x: s.x, y: s.y, z: s.z, st: 2, msg: s.nome + ' caiu!' }); }
+  }
+  usaPoder(k) {
+    if (k.ch.id === 'cacadora') { // besta: aperta para entrar/sair da mira
+      if (k.mira) { k.mira = false; return; }
+      if (!k.balas || k.acao || k.carregando || k.lento > 0) return;
+      k.mira = true; return;
+    }
+    if (k.poderCd > 0 || k.acao || k.carregando || k.lento > 0) return;
+    {
+      k.poderCd = 22; let n = 0;
+      for (const s of this.S) if (s.st < E.MORTO && s.st !== E.FUGIU && dist2(s, k) < 32) { s.revelado = 5; n++; }
+      this.evento('pulso', { x: k.x, y: k.y, z: k.z, msg: 'Pulso: ' + n + ' revelado(s)' });
+    }
+  }
+
+  // disparo da besta: o virote sai do olho do assassino, na direção da mira (yaw + inclinação)
+  atira(k) {
+    if (!k.mira || !k.balas || k.acao || k.carregando) { k.mira = false; return; }
+    k.balas = 0; k.mira = false; k.poderCd = T_BESTA; k.cd = 0.9; k.lento = 0.9; k.lentoV = 1.3;
+    const yaw = typeof k.in.olhar === 'number' ? k.in.olhar : k.yaw, pit = clamp(k.in.pitch || 0, -1.3, 1.3), cp = Math.cos(pit);
+    this.proj.push({ id: ++this.pid, x: k.x + Math.sin(yaw) * 0.22, y: k.y + 1.9, z: k.z + Math.cos(yaw) * 0.22,
+      vx: Math.sin(yaw) * cp * V_QUADRELA, vy: Math.sin(pit) * V_QUADRELA, vz: Math.cos(yaw) * cp * V_QUADRELA, t: 0 });
+    this.evento('besta', { x: k.x, y: k.y + 1.5, z: k.z });
+  }
+  atualizaProjeteis(dt) {
+    if (!this.proj.length) return;
+    const vivos = [];
+    for (const p of this.proj) {
+      const v = Math.hypot(p.vx, p.vy, p.vz), n = Math.max(1, Math.ceil(v * dt / 0.2)), h = dt / n;
+      let fim = false;
+      for (let q = 0; q < n && !fim; q++) {
+        const ox = p.x, oy = p.y, oz = p.z;
+        p.x += p.vx * h; p.y += p.vy * h; p.z += p.vz * h;
+        if (solido(ci(p.x), ci(p.z), p.y - 0.04, p.y + 0.04)) { fim = true; this.evento('quadrelaParede', { x: ox, y: oy, z: oz }); break; }
+        for (const s of this.S) { // só sobreviventes em pé/feridos e fora de armários
+          if (s.st > E.FER || s.armario) continue;
+          if (p.y < s.y - 0.05 || p.y > s.y + (s.in.agacha ? 1.4 : 2.0)) continue;
+          if (Math.hypot(p.x - s.x, p.z - s.z) > 0.42) continue;
+          this.evento('quadrela', { x: s.x, y: s.y + 1, z: s.z });
+          this.acerta(s, this.K); fim = true; break;
+        }
+      }
+      p.t += dt;
+      if (!fim && p.t < 2.4) vivos.push(p);
+    }
+    this.proj = vivos;
+  }
+
+  // ------------------------------------------------------------ carregar e ganchos
+  carrega(k, v) {
+    if (v.acao) this.cancela(v);
+    v.st = E.CARR; v.por = k; k.carregando = v; v.debate = 0; v.levanta = 0;
+    for (const o of this.S) if (o.acao && o.acao.alvo === v) this.cancela(o);
+    this.evento('carregado', { a: v.id, x: k.x, y: k.y, z: k.z });
+  }
+  libertaCarregado(k, porDebate) {
+    const v = k.carregando; if (!v) return;
+    k.carregando = null; v.por = null; v.st = E.FER; v.pressa = 1.5; v.cura = 0;
+    const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw);
+    const op = [[fx, fz], [-fz, fx], [fz, -fx], [-fx, -fz]];
+    v.x = k.x; v.z = k.z; v.y = k.y;
+    for (const [dx, dz] of op) if (livre(k.x + dx * 0.8, k.z + dz * 0.8, k.y)) { v.x = k.x + dx * 0.8; v.z = k.z + dz * 0.8; break; }
+    if (porDebate) { this.cancela(k); k.acao = { tipo: 'atordoado', t: 0, dur: 3, trava: true }; k.atord = 3; this.evento('aviso', { msg: v.nome + ' se soltou!' }); }
+    this.evento('libertou', { a: v.id });
+  }
+  solta(k) {
+    const v = k.carregando; k.carregando = null; v.por = null; v.st = E.CAIDO; v.levanta = 0;
+    const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw);
+    v.x = k.x; v.z = k.z; v.y = k.y;
+    if (livre(k.x + fx * 0.7, k.z + fz * 0.7, k.y)) { v.x += fx * 0.7; v.z += fz * 0.7; }
+  }
+  pendura(k, h) {
+    const v = k.carregando; k.carregando = null; v.por = null;
+    v.gancho = h; h.ocup = v; v.x = h.hx; v.z = h.hz; v.y = h.y; v.estagio++; v.teste = null;
+    if (v.estagio >= 3) { this.sacrifica(v); }
+    else { v.st = E.GANCHO; v.tg = T_GANCHO; v.lutaT = 3; this.evento('gancho', { a: v.id, x: h.x, y: h.y, z: h.z, msg: v.nome + ' foi pendurado (estágio ' + v.estagio + ')' }); }
+    k.cd = 1.0;
+  }
+  avancaEstagio(v) {
+    if (v.estagio === 1) { v.estagio = 2; v.tg = T_GANCHO; v.lutaT = 1.5; this.evento('estagio', { a: v.id, msg: v.nome + ' entrou na fase de luta!' }); }
+    else this.sacrifica(v);
+  }
+  sacrifica(v) {
+    if (v.gancho) { v.x = v.gancho.hx; v.z = v.gancho.hz; v.y = v.gancho.y; v.gancho.ocup = null; v.gancho.morte = this.t; }
+    v.st = E.MORTO; v.teste = null; v.acao = null; v.estagio = 3;
+    this.evento('sacrificio', { a: v.id, x: v.x, y: v.y, z: v.z, msg: v.nome + ' foi sacrificado.' });
+  }
+  desengancha(v, quem) {
+    const h = v.gancho; h.ocup = null; v.gancho = null; v.st = E.FER; v.cura = 0; v.teste = null; v.acao = null; v.tentativas = 3;
+    v.x = h.hx + h.dx * 0.4; v.z = h.hz + h.dz * 0.4; v.y = h.y;
+    if (!livre(v.x, v.z, v.y)) { v.x = h.hx; v.z = h.hz; }
+    v.recup = 0.6;
+    this.evento('resgate', { a: v.id, msg: quem ? quem.nome + ' resgatou ' + v.nome : v.nome + ' escapou do gancho' });
+  }
+
+  // ------------------------------------------------------------ testes de habilidade
+  criaTeste(a, tipo) {
+    const z0 = rnd(0.35, 0.8), zl = tipo === 'luta' ? 0.09 : 0.13, gl = 0.035;
+    a.teste = { tipo, ini: this.t + 0.55, dur: tipo === 'luta' ? 0.9 : 1.1, z0, zl, gl };
+    if (a.bot) { const r = RND(), d = a.dif ?? this.dif; a.teste.bot = r < [0.18, 0.28, 0.4][d] ? 'otimo' : r < [0.8, 0.9, 0.96][d] ? 'bom' : 'falha'; }
+    this.evento('teste', { a: a.id });
+  }
+  respondeTeste(a) {
+    const T = a.teste; if (!T) return;
+    const tt = this.t - Math.min(0.15, a.lat || 0); // compensa metade do ping (máx. 150 ms), validado aqui
+    if (tt < T.ini) return;
+    const f = (tt - T.ini) / T.dur;
+    this.resolveTeste(a, f >= T.z0 && f <= T.z0 + T.gl ? 'otimo' : f >= T.z0 && f <= T.z0 + T.zl ? 'bom' : 'falha');
+  }
+  resolveTeste(a, r) {
+    const T = a.teste; a.teste = null; a.testeCd = 2.5;
+    const ac = a.acao;
+    this.evento('testeRes', { a: a.id, r });
+    if (T.tipo === 'luta') { if (r === 'falha') { a.tg -= 12; if (a.tg <= 0) this.sacrifica(a); } return; }
+    if (!ac) return;
+    const al = ac.alvo;
+    if (ac.tipo === 'consertar') {
+      if (r === 'otimo') al.p = Math.min(0.999, al.p + 0.02);
+      if (r === 'falha') { al.p = Math.max(0, al.p - 0.08); al.erro = this.t + 4; this.ruido(al.x, al.y, al.z, 'explosao'); this.evento('explosao', { x: al.x, y: al.y, z: al.z }); this.cancela(a); a.queda = 0.6; }
+    } else {
+      const campo = ac.tipo === 'curar' ? 'cura' : 'levanta';
+      if (r === 'otimo') al[campo] += 0.02;
+      if (r === 'falha') { al[campo] = Math.max(0, al[campo] - 0.08); this.ruido(a.x, a.y, a.z, 'grito'); }
+    }
+  }
+  atualizaTeste(a) {
+    const T = a.teste; if (!T || this.t < T.ini) return;
+    const f = (this.t - T.ini) / T.dur;
+    if (T.bot) { if (f >= T.z0 + (T.bot === 'otimo' ? T.gl / 2 : T.zl * 0.6)) this.resolveTeste(a, T.bot); return; }
+    if (f > T.z0 + T.zl + 0.03) this.resolveTeste(a, 'falha');
+  }
+
+  // ------------------------------------------------------------ geradores e portões
+  atualizaGeradores(dt) {
+    for (const g of this.ger) {
+      if (g.feito) continue;
+      const n = g.ocup.filter(o => o && o.acao && o.acao.tipo === 'consertar' && o.acao.alvo === g).length;
+      g.ocup = g.ocup.map(o => o && o.acao && o.acao.tipo === 'consertar' && o.acao.alvo === g ? o : null);
+      if (n > 0) { g.regr = false; g.p += dt / T_GER * n * [0, 1, 0.85, 0.75, 0.65][n]; }
+      else if (g.regr) { g.p -= dt * 0.004; if (g.p <= 0) { g.p = 0; g.regr = false; } }
+      if (g.p >= 1) {
+        g.p = 1; g.feito = true; g.regr = false;
+        for (const o of g.ocup) if (o) { o.acao = null; o.teste = null; }
+        g.ocup = [null, null, null, null];
+        this.ruido(g.x, g.y, g.z, 'gerador');
+        const f = this.ger.filter(x => x.feito).length;
+        this.evento('gerador', { x: g.x, y: g.y, z: g.z, msg: 'Gerador consertado (' + f + '/5)' });
+        if (f >= 5 && !this.energia) { this.energia = true; this.evento('energia', { msg: 'Portões energizados! Abram uma saída!' }); }
+      }
+    }
+  }
+  abrePortao(g) {
+    g.aberto = true; g.p = 1;
+    escava(g.x0, g.z0, g.x1, g.z1, 0, 3.6);
+    this.evento('portaoAberto', { x: g.x, y: 0, z: g.z, msg: 'Um portão de saída foi aberto!' });
+    if (this.colapso < 0) { this.colapso = 120; this.evento('colapso', { msg: 'O distrito está desabando: 2 minutos!' }); }
+  }
+
+  // ------------------------------------------------------------ estados dos sobreviventes
+  atualizaSobreviventes(dt) {
+    for (const s of this.S) {
+      if (s.st >= E.MORTO) continue;
+      if (s.teste) this.atualizaTeste(s);
+      if (s.st === E.FER && s.cura >= 1) { s.st = E.SAUD; s.cura = 0; this.evento('curado', { a: s.id, msg: s.nome + ' foi curado' }); for (const o of this.S) if (o.acao && o.acao.alvo === s) this.cancela(o); }
+      if (s.st === E.CAIDO) {
+        s.sangra -= dt;
+        const ajudado = this.S.some(o => o.acao && o.acao.tipo === 'levantar' && o.acao.alvo === s);
+        s.levanta = Math.min(0.99, s.levanta); // recuperação própria não conclui; outro sobrevivente precisa levantar
+        if (s.sangra <= 0) { s.st = E.MORTO; this.evento('sangrou', { a: s.id, msg: s.nome + ' sangrou até a morte' }); }
+      }
+      if (s.st === E.GANCHO) {
+        s.tg -= dt;
+        if (s.estagio === 2 && !s.teste) { s.lutaT -= dt; if (s.lutaT <= 0) { s.lutaT = rnd(2.5, 4.5); this.criaTeste(s, 'luta'); } }
+        if (s.tg <= 0) this.avancaEstagio(s);
+      }
+      if (s.st === E.CARR && s.por) { const k = s.por; s.x = k.x; s.z = k.z; s.y = k.y; s.yaw = k.yaw; }
+      // rastros: só deixam marcas (arranhões ao correr e sangue) os sobreviventes feridos; saudáveis não deixam nada
+      if (s.st === E.FER && !s.armario && s.sp > 3.3) { s.marcaT -= dt; if (s.marcaT <= 0) { s.marcaT = 0.3; this.marcas.push({ x: s.x + rnd(-0.4, 0.4), y: s.y, z: s.z + rnd(-0.4, 0.4), t: this.t, r: RND() * 6.28 }); } }
+      if ((s.st === E.FER || s.st === E.CAIDO) && !s.armario) {
+        s.sangueT -= dt; if (s.sangueT <= 0) { s.sangueT = s.st === E.CAIDO ? 2 : 1.1; this.sangue.push({ x: s.x + rnd(-0.3, 0.3), y: s.y, z: s.z + rnd(-0.3, 0.3), t: this.t - 14 * (s.pk && s.pk.per ? s.pk.per * 0.25 : 0) }); }
+        s.gemT -= dt; if (s.gemT <= 0) { s.gemT = rnd(3.5, 6); this.evento('gemido', { a: s.id, x: s.x, y: s.y, z: s.z }); }
+      }
+      // fuga pelos portões
+      if (s.st <= E.FER && this.energia) for (const g of this.por) if (g.aberto && (g.sinal < 0 ? s.z < -50.3 * ESC : s.z > 50.3 * ESC)) { this.cancela(s); s.st = E.FUGIU; this.evento('fuga', { a: s.id, msg: s.nome + ' escapou!' }); }
+    }
+  }
+
+  // ------------------------------------------------------------ detecção e perseguição
+  ve(k, s) {
+    if (s.armario || s.st >= E.CARR) return false;
+    const d = dist2(k, s); if (d > 30) return false;
+    if (s.in.agacha && s.sp < 1.5 && d > 10) return false;
+    const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw);
+    if (d > 4.5 && ((s.x - k.x) * fx + (s.z - k.z) * fz) / d < Math.cos(1.15)) return false;
+    return visao(k.x, k.y + 1.9, k.z, s.x, s.y + 1.1, s.z);
+  }
+  deteccao(dt) {
+    const k = this.K; let melhor = null, md = 99;
+    for (const s of this.S) {
+      s.vistoK = s.st < E.MORTO && this.ve(k, s);
+      if (s.vistoK || s.revelado > 0) k.mem[s.id] = { x: s.x, y: s.y, z: s.z, t: this.t, st: s.st };
+      if (s.vistoK && s.st <= E.FER) { const d = dist2(k, s); if (d < md) { md = d; melhor = s; } }
+    }
+    const antes = k.caca;
+    if (k.caca && (k.caca.st > E.FER || k.caca.armario)) k.caca = null;
+    if (k.caca && k.caca.vistoK) k.semVer = 0; else k.semVer += dt;
+    if (melhor && (!k.caca || md < 18) && md < 20 && !k.carregando) { if (!k.caca || !k.caca.vistoK) k.caca = melhor; k.semVer = 0; }
+    if (k.semVer > 7 || k.carregando) k.caca = null;
+    for (const s of this.S) s.emCaca = k.caca === s;
+    if (antes !== k.caca) this.evento('caca', { a: k.caca ? k.caca.id : -1 });
+  }
+
+  // ------------------------------------------------------------ rede: estado enviado aos clientes
+  serializa(paraK) {
+    const ref = o => o ? [o._t, o.id] : null, r2 = v => Math.round(v * 100) / 100;
+    const s = {
+      tm: r2(this.t), en: this.energia ? 1 : 0, col: r2(this.colapso), fim: this.fim, kc: this.K.caca ? this.K.caca.id : -1,
+      a: this.atores.map(a => {
+        const ac = a.acao;
+        return { x: r2(a.x), y: r2(a.y), z: r2(a.z), w: r2(a.yaw), vx: r2(a.vx), vz: r2(a.vz), sp: r2(a.sp), st: a.st,
+          ac: ac ? { tipo: ac.tipo, t: r2(ac.t), dur: ac.dur, fase: ac.fase, t1: ac.t1, rap: ac.rap, media: ac.media, pal: ac.pal, cont: ac.cont, trava: ac.trava, forca: ac.forca, al: ref(ac.alvo) } : null,
+          ag: a.in.agacha ? 1 : 0, db: r2(a.debate), tg: r2(a.tg), es: a.estagio, tn: a.tentativas, sg: r2(a.sangra), cu: r2(a.cura), lv: r2(a.levanta),
+          rc: r2(a.recup), qd: r2(a.queda), pr: r2(a.pressa), am: ref(a.armario), gh: ref(a.gancho), po: ref(a.por), ca: ref(a.carregando),
+          te: a.teste ? { tipo: a.teste.tipo, ini: a.teste.ini, dur: a.teste.dur, z0: a.teste.z0, zl: a.teste.zl, gl: a.teste.gl } : null,
+          rv: r2(a.revelado), pc: r2(a.poderCd), cd: r2(a.cd), le: r2(a.lento), lV: a.lentoV, at: r2(a.atord), ec: a.emCaca ? 1 : 0, mi: a.mira ? 1 : 0, ba: a.balas | 0, pt: r2(a.in.pitch || 0), vm: r2(a.vm || 1), au: a.au | 0, ph: a.ph || '', bg: a.bg || 0, bc: a.bc || 0, km: a.karma | 0, sc: a.semCura || 0, kv: r2(a.kvm || 1), vn: r2(a.venen || 0) };
+      }),
+      g: this.ger.map(g => [r2(g.p), g.feito ? 1 : 0, g.regr ? 1 : 0, g.ocup.map(o => o ? o.id : -1)]),
+      p: this.pal.map(p => [p.st, r2(p.t)]), j: this.jan.map(w => w.bloq > 0 ? r2(w.bloq) : 0),
+      o: this.por.map(g => [r2(g.p), g.aberto ? 1 : 0]), m: this.arm.map(m => [m.ocup ? m.ocup.id : -1, m.porta]),
+      h: this.gan.map(h => [h.ocup ? h.ocup.id : -1, h.morte || 0]),
+      bo: this.proj.map(p => [r2(p.x), r2(p.y), r2(p.z), r2(p.vx), r2(p.vy), r2(p.vz), p.id])
+    };
+    if (paraK) { s.gt = this.ger.map(g => g.trap ? 1 : g.trapT > this.t ? 2 : g.olhoT > this.t ? 3 : 0); s.ge = this.ger.map(g => r2(g.erro || 0)); s.mc = this.marcas.map(m => [r2(m.x), r2(m.y), r2(m.z), r2(m.t), r2(m.r)]); s.sa = this.sangue.map(m => [r2(m.x), r2(m.y), r2(m.z), r2(m.t)]); }
+    return s;
+  }
+  // aplicado no cliente sobre uma cópia local (mesma semente): só espelha o que o servidor decidiu
+  aplica(s, eu) {
+    const L = { a: this.atores, g: this.ger, p: this.pal, j: this.jan, h: this.gan, m: this.arm, o: this.por };
+    const R = r => r ? L[r[0]][r[1]] : null;
+    this.t = s.tm; this.energia = !!s.en; this.colapso = s.col; if (s.fim) this.fim = s.fim;
+    this.K.caca = s.kc >= 0 ? this.atores[s.kc] : null;
+    if (s.p) s.p.forEach(([st, t], i) => {
+      const p = this.pal[i]; if (p.st === st) return;
+      if (p.st === 0 && st >= 1) { pinta(p.x0, p.z0, p.x1, p.z1, p.y, p.y + 1.0, 5); p.t = t; }
+      if (st === 2) escava(p.x0, p.z0, p.x1, p.z1, p.y, p.y + 1.05);
+      p.st = st;
+    });
+    if (s.o) s.o.forEach(([pp, ab], i) => { const g = this.por[i]; g.p = pp; if (ab && !g.aberto) { g.aberto = true; escava(g.x0, g.z0, g.x1, g.z1, 0, 3.6); } });
+    if (s.g) s.g.forEach(([pp, f, r, oc], i) => { const g = this.ger[i]; g.p = pp; g.feito = !!f; g.regr = !!r; g.ocup = oc.map(id => id >= 0 ? this.atores[id] : null); });
+    if (s.j) s.j.forEach((b, i) => this.jan[i].bloq = b);
+    if (s.m) s.m.forEach(([oc, po], i) => { const m = this.arm[i]; m.ocup = oc >= 0 ? this.atores[oc] : null; m.porta = po; });
+    if (s.h) s.h.forEach(([oc, mo], i) => { const h = this.gan[i]; h.ocup = oc >= 0 ? this.atores[oc] : null; h.morte = mo; });
+    s.a.forEach((d, i) => {
+      const a = this.atores[i];
+      a.sx = d.x; a.sy = d.y; a.sz = d.z; a.sw = d.w;
+      if (a._novo === undefined) { a._novo = false; a.x = d.x; a.y = d.y; a.z = d.z; a.yaw = d.w; }
+      a.vx = d.vx; a.vz = d.vz; a.sp = d.sp; a.st = d.st;
+      a.acao = d.ac ? Object.assign(d.ac, { alvo: R(d.ac.al) }) : null;
+      if (a !== eu) a.in.agacha = !!d.ag;
+      a.debate = d.db; a.tg = d.tg; a.estagio = d.es; a.tentativas = d.tn; a.sangra = d.sg; a.cura = d.cu; a.levanta = d.lv;
+      a.vm = d.vm; a.au = d.au; a.ph = d.ph; a.bg = d.bg; a.bc = d.bc; a.karma = d.km; a.semCura = d.sc; a.kvm = d.kv || 1; a.venen = d.vn || 0; a.recup = d.rc; a.queda = d.qd; a.pressa = d.pr; a.armario = R(d.am); a.gancho = R(d.gh); a.por = R(d.po); a.carregando = R(d.ca);
+      a.teste = d.te; a.revelado = d.rv; a.poderCd = d.pc; a.cd = d.cd; a.lento = d.le; a.lentoV = d.lV; a.atord = d.at; a.emCaca = !!d.ec;
+      a.mira = !!d.mi; a.balas = d.ba | 0; if (a !== eu) a.in.pitch = d.pt || 0;
+    });
+    this.proj = (s.bo || []).map(b => ({ x: b[0], y: b[1], z: b[2], vx: b[3], vy: b[4], vz: b[5], id: b[6], t: 0 }));
+    if (s.ge) s.ge.forEach((er, i) => this.ger[i].erro = er); if (s.gt) s.gt.forEach((c, i) => this.ger[i].gt = c); // só o assassino recebe
+    if (s.mc) this.marcas = s.mc.map(([x, y, z, t, r]) => ({ x, y, z, t, r }));
+    if (s.sa) this.sangue = s.sa.map(([x, y, z, t]) => ({ x, y, z, t }));
+  }
+
+  fimDeJogo(dt) {
+    if (this.colapso >= 0) {
+      this.colapso -= dt;
+      if (this.colapso <= 0) { for (const s of this.S) if (s.st < E.MORTO) { if (s.gancho) s.gancho.ocup = null; if (s.por) s.por.carregando = null; s.st = E.MORTO; } this.evento('aviso', { msg: 'O distrito engoliu quem ficou para trás.' }); }
+    }
+    if (this.S.every(s => s.st >= E.MORTO)) {
+      const fug = this.S.filter(s => s.st === E.FUGIU).length;
+      this.fim = { fugiram: fug, mortos: 5 - fug, tempo: this.t, geradores: this.ger.filter(g => g.feito).length };
+      this.evento('fim', this.fim);
+    }
+  }
+}
+
+// =====================================================================
+// 4. NAVEGAÇÃO — A* em grade multinível (térreo, 2º andar, túneis),
+//    com quedas de beirada e "atalhos" por janelas e paletes caídos.
+// =====================================================================
+const NAV = (() => {
+  const NN = NG * NG * 2;
+  const sv = new Uint32Array(NG * NG), H = new Float32Array(NN), PW = new Uint8Array(NN);
+  const g = new Float32Array(NN), st = new Uint32Array(NN), pai = new Int32Array(NN), fech = new Uint32Array(NN);
+  const pLink = new Map(); let stamp = 0;
+  const heapN = new Int32Array(NN), heapF = new Float32Array(NN); let hn = 0;
+  const push = (n, f) => { let i = hn++; while (i > 0) { const p = (i - 1) >> 1; if (heapF[p] <= f) break; heapN[i] = heapN[p]; heapF[i] = heapF[p]; i = p; } heapN[i] = n; heapF[i] = f; };
+  const pop = () => { const r = heapN[0], ln = heapN[--hn], lf = heapF[hn]; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= hn) break; if (c + 1 < hn && heapF[c + 1] < heapF[c]) c++; if (heapF[c] >= lf) break; heapN[i] = heapN[c]; heapF[i] = heapF[c]; i = c; } heapN[i] = ln; heapF[i] = lf; return r; };
+  function surf(c) {
+    if (sv[c] === VER[c] + 1) return;
+    const i = c % NG, j = (c / NG) | 0, s = superficies(i, j);
+    for (let k = 0; k < 2; k++) {
+      const h = k < s.length ? s[k] : NaN; H[c * 2 + k] = h; PW[c * 2 + k] = 0;
+      if (h === h) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if ((a || b) && solido(i + a, j + b, h + PASSO, h + ALT_CORPO)) PW[c * 2 + k] = 1;
+    }
+    sv[c] = VER[c] + 1;
+  }
+  function no(x, y, z) {
+    const i = ci(x), j = ci(z); if (i < 0 || j < 0 || i >= NG || j >= NG) return -1;
+    const c = j * NG + i; surf(c);
+    let m = -1, mh = -99;
+    for (let k = 0; k < 2; k++) { const h = H[c * 2 + k]; if (h === h && h <= y + 0.6 && h > mh) { mh = h; m = c * 2 + k; } }
+    return m;
+  }
+  const D8 = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+  function links(sv2, killer) {
+    const L = new Map(), add = (a, b, c, obj, tipo) => { if (a < 0 || b < 0) return; if (!L.has(a)) L.set(a, []); L.get(a).push({ b, c, obj, tipo }); };
+    for (const w of sv2.jan) {
+      if (!killer && w.bloq > 0) continue;
+      const dA = distPouso(w, 1), dB = distPouso(w, -1);
+      const A = no(w.x + w.nx * dA, w.y, w.z + w.nz * dA), B = no(w.x - w.nx * dB, w.y, w.z - w.nz * dB);
+      if (dA < 0 || dB < 0 || A < 0 || B < 0) continue;
+      const c = killer ? 8 : 2.2, hA = H[A], hB = H[B];
+      if (Math.abs(hA - w.y) < 0.5) add(A, B, c, w, 'pular');
+      if (Math.abs(hB - w.y) < 0.5) add(B, A, c, w, 'pular');
+    }
+    for (const p of sv2.pal) {
+      if (p.st !== 1) continue;
+      const dA = Math.max(0.85, distPouso(p, 1)), dB = Math.max(0.85, distPouso(p, -1));
+      const A = no(p.x + p.nx * dA, p.y, p.z + p.nz * dA), B = no(p.x - p.nx * dB, p.y, p.z - p.nz * dB);
+      const c = killer ? 11 : 2.2, t = killer ? 'quebrar' : 'pular';
+      add(A, B, c, p, t); add(B, A, c, p, t);
+    }
+    return L;
+  }
+  // caminho de (x,y,z) até um alvo; para quando chegar a 'raio' dele
+  function caminho(sv2, a, alvo, opt = {}) {
+    const ini = no(a.x, a.y, a.z); if (ini < 0) return null;
+    const raio = opt.raio ?? 0.6, extra = opt.extra, lim = opt.lim ?? 26000;
+    const LK = links(sv2, a.k);
+    stamp++; hn = 0; pLink.clear();
+    g[ini] = 0; st[ini] = stamp; pai[ini] = -1;
+    const hz = n => { const c = n >> 1; return Math.max(0, Math.hypot(cw(c % NG) - alvo.x, cw((c / NG) | 0) - alvo.z) - raio); };
+    push(ini, hz(ini));
+    let melhor = ini, mh = hz(ini), it = 0, fim = -1;
+    while (hn > 0 && it++ < lim) {
+      const n = pop(); if (fech[n] === stamp) continue; fech[n] = stamp;
+      const c = n >> 1, i = c % NG, j = (c / NG) | 0, h = H[n];
+      const dh = hz(n);
+      if (dh < mh) { mh = dh; melhor = n; }
+      if (dh <= 0 && Math.abs(h - alvo.y) < 1.3) { fim = n; break; }
+      const gn = g[n];
+      for (const [di, dj, dc] of D8) {
+        const i2 = i + di, j2 = j + dj; if (i2 < 1 || j2 < 1 || i2 >= NG - 1 || j2 >= NG - 1) continue;
+        if (di && dj && (solido(i + di, j, h + PASSO, h + ALT_CORPO) || solido(i, j + dj, h + PASSO, h + ALT_CORPO))) continue;
+        const c2 = j2 * NG + i2; surf(c2);
+        let alvoK = -1, custo = dc * CEL;
+        for (let k = 0; k < 2; k++) { const h2 = H[c2 * 2 + k]; if (h2 === h2 && Math.abs(h2 - h) <= PASSO) alvoK = c2 * 2 + k; }
+        if (alvoK < 0 && !solido(i2, j2, h + PASSO, h + ALT_CORPO)) { // queda
+          let mk = -1, mhh = -99; for (let k = 0; k < 2; k++) { const h2 = H[c2 * 2 + k]; if (h2 === h2 && h2 < h && h2 > mhh) { mhh = h2; mk = c2 * 2 + k; } }
+          if (mk >= 0 && h - mhh <= 3.7) { alvoK = mk; custo += 2; }
+        }
+        if (alvoK < 0) continue;
+        if (PW[alvoK]) custo += 0.35;
+        if (extra) custo += extra(cw(i2), cw(j2)) * CEL;
+        const ng = gn + custo;
+        if (st[alvoK] !== stamp || ng < g[alvoK]) { st[alvoK] = stamp; g[alvoK] = ng; pai[alvoK] = n; pLink.delete(alvoK); push(alvoK, ng + hz(alvoK)); }
+      }
+      const lk = LK.get(n);
+      if (lk) for (const L of lk) {
+        const ng = gn + L.c + (extra ? extra(cw((L.b >> 1) % NG), cw(((L.b >> 1) / NG) | 0)) : 0);
+        if (st[L.b] !== stamp || ng < g[L.b]) { st[L.b] = stamp; g[L.b] = ng; pai[L.b] = n; pLink.set(L.b, L); push(L.b, ng + hz(L.b)); }
+      }
+    }
+    const alvoN = fim >= 0 ? fim : melhor, out = [];
+    for (let n = alvoN; n >= 0 && n !== ini; n = pai[n]) {
+      const c = n >> 1, L = pLink.get(n);
+      out.push({ x: cw(c % NG), y: H[n], z: cw((c / NG) | 0) });
+      if (L) out.push({ x: cw((pai[n] >> 1) % NG), y: H[pai[n]], z: cw(((pai[n] >> 1) / NG) | 0), link: L.obj, tipo: L.tipo });
+    }
+    out.reverse();
+    out.completo = fim >= 0;
+    return out;
+  }
+  return { caminho, no };
+})();
+
+// =====================================================================
+// 5. BOTS — preenchem as vagas vazias. Rodam do lado do servidor e só
+//    escrevem intenções (ator.in), exatamente como um jogador faria.
+// =====================================================================
+function botSegue(sv, a, alvo, dt, opt = {}) {
+  const B = a.bot; B.rp -= dt;
+  const mudou = !B.alvo || Math.hypot(B.alvo.x - alvo.x, B.alvo.z - alvo.z) > (opt.tol ?? 1.5);
+  if (B.rp <= 0 || mudou || !B.cam) {
+    B.cam = NAV.caminho(sv, a, alvo, opt); B.idx = 0; B.rp = opt.rp ?? 0.6; B.alvo = { x: alvo.x, y: alvo.y, z: alvo.z };
+  }
+  const P = B.cam, i = a.in;
+  if (!P || !P.length) { const d = Math.hypot(alvo.x - a.x, alvo.z - a.z) || 1; i.mx = (alvo.x - a.x) / d; i.mz = (alvo.z - a.z) / d; return null; }
+  while (B.idx < P.length - 1 && !P[B.idx].link && Math.hypot(P[B.idx].x - a.x, P[B.idx].z - a.z) < 0.5 && Math.abs(P[B.idx].y - a.y) < 1) B.idx++;
+  let w = P[B.idx];
+  if (w.link) {
+    if (Math.hypot(w.x - a.x, w.z - a.z) < 1.1) {
+      i.pref = { tipo: w.tipo, alvo: w.link }; i.acao = true;
+      B.idx = Math.min(P.length - 1, B.idx + 1); return w.link;
+    }
+  } else { // suaviza: mira o ponto mais distante visível em linha reta (até 5 à frente)
+    for (let k = Math.min(P.length - 1, B.idx + 5); k > B.idx; k--) {
+      let ok = true; for (let q = B.idx; q < k; q++) if (P[q].link || Math.abs(P[q].y - a.y) > 0.3) { ok = false; break; }
+      if (ok && linhaLivre(a.x, a.z, P[k].x, P[k].z, a.y)) { w = P[k]; break; }
+    }
+  }
+  const d = Math.hypot(w.x - a.x, w.z - a.z);
+  if (d > 0.05) { i.mx = (w.x - a.x) / d; i.mz = (w.z - a.z) / d; }
+  // destravar se ficar preso
+  if (a.sp < 0.3 && !a.acao) { B.preso = (B.preso || 0) + dt; if (B.preso > 1) { B.preso = 0; B.rp = 0; B.jit = 0.4; B.jx = rnd(-1, 1); B.jz = rnd(-1, 1); } } else B.preso = 0;
+  if (B.jit > 0) { B.jit -= dt; i.mx = B.jx; i.mz = B.jz; }
+  return null;
+}
+function linhaLivre(x0, z0, x1, z1, y) {
+  const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 0.3);
+  for (let k = 1; k <= n; k++) { const t = k / n, x = lerp(x0, x1, t), z = lerp(z0, z1, t); if (!livre(x, z, y, 0.32) || Math.abs(chao(x, z, y) - y) > 0.4) return false; }
+  return true;
+}
+
+// ---------------------------------------------------------- sobrevivente
+function botSobrevivente(sv, a, dt) {
+  const B = a.bot || (a.bot = { rp: 0, pensa: 0, kt: -99 }), i = a.in, K = sv.K;
+  i.mx = i.mz = 0; i.corre = true; i.agacha = false; i.pref = null; i.debateCont = false;
+  if (a.st >= E.MORTO) return;
+  if (a.st === E.CARR) { i.debateCont = true; return; }
+  if (a.st === E.GANCHO && a.karma && !a.acao && !a.teste && RND() < dt * 0.5) { i.acao = true; return; }
+  if (a.st === E.GANCHO) { if (a.estagio === 1 && a.tentativas > 0 && !a.acao && a.tg < 40 && RND() < dt * 0.02) i.acao = true; return; }
+  const dK = dist2(a, K), dy = Math.abs(a.y - K.y);
+  const veK = (dK < 10 && dy < 2) || (dK < 32 && visao(a.x, a.y + 1.5, a.z, K.x, K.y + 1.8, K.z));
+  if (veK) { B.kx = K.x; B.kz = K.z; B.kt = sv.t; }
+  const lembra = sv.t - B.kt < 3;
+  const raioP = a.st === E.FER ? 14 : 10;
+  const perigo = (veK && dK < raioP) || a.emCaca || (lembra && Math.hypot(a.x - B.kx, a.z - B.kz) < 6);
+  if (a.armario) { if (!veK || dK > 13) { B.saiT = (B.saiT || 0) + dt; if (B.saiT > 2.5) { i.acao = true; B.saiT = 0; } } else B.saiT = 0; return; }
+  if (a.st === E.CAIDO) { // rasteja para longe do assassino, em direção a um aliado
+    const al = sv.S.filter(o => o !== a && o.st <= E.FER).sort((p, q) => dist2(p, a) - dist2(q, a))[0];
+    const alvo = dK < 12 ? { x: a.x + (a.x - K.x) * 3, y: a.y, z: a.z + (a.z - K.z) * 3 } : al ? al : null;
+    if (alvo) botSegue(sv, a, alvo, dt, { rp: 1 });
+    return;
+  }
+  if (a.acao) {
+    if (a.acao.tipo === 'consertar' || a.acao.tipo === 'portao') { // socorrer aliados tem prioridade sobre geradores
+      B.socT = (B.socT || 0) - dt;
+      if (B.socT <= 0) { B.socT = 0.5; const so = objetivoSocorro(sv, a, B); if (so) { sv.cancela(a); B.obj = so; B.pensa = 0.7; return; } }
+    }
+    if (a.acao.cont && perigo && (dK < 8 || a.emCaca)) { i.mx = a.x - K.x; i.mz = a.z - K.z; }
+    return;
+  }
+  if (a.recup > 0) return;
+  if (perigo) return botFuga(sv, a, B, dt, K, dK);
+  B.fuga = null;
+  // objetivo
+  B.pensa -= dt;
+  if (B.pensa <= 0 || !B.obj || !valido(sv, a, B.obj)) { B.pensa = 0.7; B.obj = escolheObjetivo(sv, a, B); }
+  const o = B.obj; if (!o) return;
+  const pos = o.pos;
+  const d = Math.hypot(pos.x - a.x, pos.z - a.z);
+  if (d > o.raio) { botSegue(sv, a, pos, dt, { raio: o.raio * 0.7, extra: custoPerigo(a, B, sv) }); i.corre = d > 3; return; }
+  if (o.tipo === 'fugir') { i.mx = pos.x - a.x; i.mz = pos.z - a.z; return; }
+  if (o.tipo === 'aguardar') return;
+  i.pref = { tipo: o.tipo, alvo: o.alvo }; i.acao = true;
+  if (!sv.listaOpcoes(a).some(x => x.tipo === o.tipo && x.alvo === o.alvo)) { const dd = d || 1; i.mx = (pos.x - a.x) / dd; i.mz = (pos.z - a.z) / dd; i.corre = false; }
+}
+function custoPerigo(a, B, sv) {
+  if (sv.t - B.kt > 8) return null;
+  const kx = B.kx, kz = B.kz;
+  return (x, z) => { const d = Math.hypot(x - kx, z - kz); return d < 9 ? (9 - d) * 1.5 : 0; };
+}
+function valido(sv, a, o) {
+  switch (o.tipo) {
+    case 'consertar': return !o.alvo.feito;
+    case 'resgatar': return o.alvo.st === E.GANCHO;
+    case 'levantar': return o.alvo.st === E.CAIDO;
+    case 'curar': return o.alvo.st === E.FER && a.st === E.SAUD;
+    case 'portao': return !o.alvo.aberto;
+    case 'fugir': return true;
+    default: return true;
+  }
+}
+// socorro: pendurados, caídos e feridos. Até 2 bots (os mais próximos) vão resgatar/levantar; 1 vai curar.
+function objetivoSocorro(sv, a, B) {
+  const K = sv.K, livres = sv.S.filter(o => o.st <= E.FER && !o.armario && o.bot);
+  const rank = (alvo, n, L = livres) => L.slice().sort((p, q) => dist2(p, alvo) - dist2(q, alvo)).slice(0, n).includes(a);
+  const outro = (o, tipo) => sv.S.some(q => q !== a && q.acao && q.acao.tipo === tipo && q.acao.alvo === o);
+  for (const o of sv.S) if (o.st === E.GANCHO && o.gancho && o !== a) {
+    const h = o.gancho;
+    if ((dist2(K, h) > 12 || K.carregando || o.tg < 25) && !outro(o, 'resgatar') && rank(h, 2)) return { tipo: 'resgatar', alvo: o, pos: { x: h.hx, y: h.y, z: h.hz }, raio: 1.3 };
+  }
+  for (const o of sv.S) if (o.st === E.CAIDO && o !== a && dist2(K, o) > 9 && !outro(o, 'levantar') && rank(o, 2)) return { tipo: 'levantar', alvo: o, pos: o, raio: 1.2 };
+  if (a.st === E.SAUD) for (const o of sv.S) if (o !== a && o.st === E.FER && dist2(o, a) < 30 && dist2(K, o) > 12 && !sv.S.some(q => q !== a && q.acao && q.acao.alvo === o) && rank(o, 1, livres.filter(q => q.st === E.SAUD))) return { tipo: 'curar', alvo: o, pos: o, raio: 1.2 };
+  return null;
+}
+function escolheObjetivo(sv, a, B) {
+  const K = sv.K, livres = sv.S.filter(o => o.st <= E.FER && !o.armario && o.bot);
+  const maisPerto = (alvo) => livres.slice().sort((p, q) => dist2(p, alvo) - dist2(q, alvo))[0];
+  const so = objetivoSocorro(sv, a, B); if (so) return so; // resgatar, levantar e curar vêm antes de tudo
+  // fim de jogo: portões
+  if (sv.energia) {
+    const ab = sv.por.find(g => g.aberto);
+    if (ab) return { tipo: 'fugir', pos: { x: ab.x, y: 0, z: ab.sinal < 0 ? -51.5 * ESC : 51.5 * ESC }, raio: 0.6 };
+    const g = sv.por.slice().sort((p, q) => Math.hypot(a.x - p.sx, a.z - p.sz) - Math.hypot(a.x - q.sx, a.z - q.sz))[0];
+    if (!sv.S.some(o => o !== a && o.acao && o.acao.tipo === 'portao' && o.acao.alvo === g) || RND() < 0.5)
+      return { tipo: 'portao', alvo: g, pos: { x: g.sx, y: 0, z: g.sz }, raio: 1.2 };
+  }
+  if (a.st === E.FER && sv.S.some(o => o.acao && o.acao.tipo === 'curar' && o.acao.alvo === a)) return { tipo: 'aguardar', pos: a, raio: 9 };
+  // gerador: perto, com poucas pessoas, longe de onde o assassino foi visto
+  let m = null, ms = 1e9;
+  for (const g of sv.ger) {
+    if (g.feito) continue;
+    const n = g.ocup.filter(Boolean).length; if (n >= 4) continue;
+    let s = dist2(a, g) + n * 8 - g.p * 15;
+    if (sv.t - B.kt < 20 && Math.hypot(g.x - B.kx, g.z - B.kz) < 14) s += 40;
+    if (dist2(K, g) < 10) s += 30;
+    if (s < ms) { ms = s; m = g; }
+  }
+  if (m) {
+    const k = sv.vagaGerador(m, a); const off = [[0.95, 0], [-0.95, 0], [0, 0.95], [0, -0.95]][Math.max(0, k)];
+    return { tipo: 'consertar', alvo: m, pos: { x: m.x + off[0], y: m.y, z: m.z + off[1] }, raio: 1.1 };
+  }
+  return null;
+}
+function botFuga(sv, a, B, dt, K, dK) {
+  const i = a.in;
+  // 1) derrubar palete entre mim e o assassino
+  for (const p of sv.pal) {
+    if (p.st !== 0 || Math.abs(p.y - a.y) > 0.6 || dist2(a, p) > 2.4) continue;
+    const c = sv.local(p, a), ck = sv.local(p, K), len = Math.max(p.x1 - p.x0, p.z1 - p.z0);
+    if (Math.abs(c.l) > len / 2 + 0.3) continue;
+    const ladoOposto = Math.sign(c.n || 0.01) !== Math.sign(ck.n || -0.01);
+    if ((ladoOposto && Math.abs(ck.n) < 4.2 && Math.abs(ck.l) < 3.5 && dK < 5) || (Math.abs(c.n) < 0.6 && dK < 2.6)) { i.pref = { tipo: 'derrubar', alvo: p }; i.acao = true; return; }
+  }
+  // 2) pular janela / palete caído se o assassino estiver do mesmo lado e perto
+  for (const o of [...sv.jan, ...sv.pal.filter(p => p.st === 1)]) {
+    if (Math.abs(o.y - a.y) > 0.6 || dist2(a, o) > 1.6 || o.bloq > 0) continue;
+    const c = sv.local(o, a), ck = sv.local(o, K);
+    if (Math.sign(c.n) === Math.sign(ck.n) && dK < 5.5 && Math.abs(c.n) > 0.25) { i.pref = { tipo: 'pular', alvo: o }; i.acao = true; return; }
+  }
+  // 3) esconder em armário se o assassino não está me caçando
+  if (!a.emCaca && dK > 7 && B.armT !== sv.t) {
+    if (B.querArm === undefined) B.querArm = RND() < 0.3;
+    if (B.querArm) {
+      const m = sv.arm.filter(m => !m.ocup && Math.abs(m.y - a.y) < 1 && Math.hypot(a.x - m.fx, a.z - m.fz) < 7).sort((p, q) => Math.hypot(a.x - p.fx, a.z - p.fz) - Math.hypot(a.x - q.fx, a.z - q.fz))[0];
+      if (m) {
+        if (Math.hypot(a.x - m.fx, a.z - m.fz) < 0.9) { i.pref = { tipo: 'esconder', alvo: m }; i.acao = true; i.corre = false; B.querArm = undefined; return; }
+        botSegue(sv, a, { x: m.fx, y: m.y, z: m.fz }, dt, { raio: 0.3 }); return;
+      }
+    }
+  } else if (a.emCaca) B.querArm = undefined;
+  // 4) correr para o recurso de loop mais seguro
+  B.fT = (B.fT || 0) - dt;
+  if (!B.fuga || B.fT <= 0 || Math.hypot(B.fuga.x - a.x, B.fuga.z - a.z) < 1.2) {
+    B.fT = 1.2;
+    let m = null, ms = 1e9;
+    const rec = [...sv.pal.filter(p => p.st === 0), ...sv.jan.filter(w => !(w.bloq > 0)), ...sv.pal.filter(p => p.st === 1)];
+    for (const o of rec) {
+      if (Math.abs(o.y - a.y) > 1.5) continue;
+      const da = dist2(a, o), dk = dist2(K, o); if (da > 26 || da < 1.5) continue;
+      const s = da - dk * 1.25 + (o.st === 1 ? 4 : 0);
+      if (dk < da * 0.9 + 1) continue;
+      if (s < ms) { ms = s; m = o; }
+    }
+    if (m) {
+      const ck = sv.local(m, K), lado = ck.n >= 0 ? -1 : 1, dist = m.st === 0 ? 1.4 : 0.9;
+      B.fuga = { x: m.x + m.nx * lado * dist, y: m.y, z: m.z + m.nz * lado * dist };
+    } else {
+      let dx = a.x - K.x, dz = a.z - K.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+      const ang = rnd(-0.7, 0.7), c = Math.cos(ang), s = Math.sin(ang);
+      B.fuga = { x: clamp(a.x + (dx * c - dz * s) * 12, -46 * ESC, 46 * ESC), y: a.y, z: clamp(a.z + (dx * s + dz * c) * 12, -46 * ESC, 46 * ESC) };
+    }
+  }
+  botSegue(sv, a, B.fuga, dt, { raio: 0.5, rp: 0.4, extra: (x, z) => { const d = Math.hypot(x - K.x, z - K.z); return d < 7 ? (7 - d) * 3 : 0; } });
+}
+
+// ---------------------------------------------------------- assassino
+// besta da Caçadora: mira no sobrevivente visível (com antecipação), espera um tempo de reação e atira
+function botBesta(sv, k, dt) {
+  const B = k.bot, i = k.in, dif = k.dif ?? sv.dif;
+  const s = k.caca, vis = !!s && s.vistoK && s.st <= E.FER && !s.armario;
+  const d = vis ? dist2(k, s) : 0;
+  const los = vis && Math.abs(s.y - k.y) < 3 && visao(k.x, k.y + 1.9, k.z, s.x, s.y + 1.1, s.z);
+  if (k.mira) {
+    i.mx = i.mz = 0;
+    if (!los || d < 3 || d > 38) { B.perde = (B.perde || 0) + dt; if (B.perde > 0.7 || d < 3) { i.poder = true; B.perde = 0; B.miraT = 0; } return true; }
+    B.perde = 0;
+    const t = d / V_QUADRELA, px = s.x + s.vx * t * 0.9, pz = s.z + s.vz * t * 0.9, py = s.y + 1.15;
+    k.yaw = Math.atan2(px - k.x, pz - k.z) + (B.err || 0);
+    i.pitch = Math.atan2(py - (k.y + 1.9), Math.hypot(px - k.x, pz - k.z));
+    B.miraT = (B.miraT || 0) + dt;
+    if (B.miraT > [0.9, 0.6, 0.4][dif]) { i.atk = true; B.miraT = 0; }
+    return true;
+  }
+  B.miraT = 0;
+  if (k.balas > 0 && los && d > 6.5 && d < 30 && k.cd <= 0 && k.lento <= 0 && !k.acao) { B.err = (RND() - 0.5) * [0.1, 0.06, 0.025][dif]; i.poder = true; return true; }
+  return false;
+}
+function botAssassino(sv, k, dt) {
+  const B = k.bot || (k.bot = { rp: 0, pensa: 0, patrulha: null }), i = k.in;
+  i.mx = i.mz = 0; i.atkSeg = false; i.pref = null;
+  if (k.atord > 0 || (k.acao && k.acao.trava)) return;
+  if (k.acao && k.acao.tipo === 'atacar') { const s = k.caca; i.atkSeg = !!s && dist2(s, k) > 1.1; if (s) { i.mx = s.x - k.x; i.mz = s.z - k.z; } return; }
+  const dif = k.dif ?? sv.dif;
+  if (k.ch.id === 'cacadora' && !k.carregando && botBesta(sv, k, dt)) return;
+  if (k.mira) { i.poder = true; return; }
+  // carregando: ir ao gancho livre mais próximo
+  if (k.carregando) {
+    const h = sv.gan.filter(h => !h.ocup).sort((p, q) => dist2(p, k) + Math.abs(p.y - k.y) * 6 - dist2(q, k) - Math.abs(q.y - k.y) * 6)[0];
+    if (!h) { i.soltar = true; return; }
+    if (sv.listaOpcoes(k).some(o => o.tipo === 'pendurar')) { i.pref = { tipo: 'pendurar' }; i.acao = true; return; }
+    const l = botSegue(sv, k, { x: h.x, y: h.y, z: h.z }, dt, { raio: 1.4, rp: 1 });
+    return;
+  }
+  // perseguição
+  const s = k.caca;
+  if (s && s.vistoK) {
+    B.ultimo = { x: s.x, y: s.y, z: s.z, t: sv.t, id: s.id };
+    const d = dist2(k, s), dy = Math.abs(s.y - k.y);
+    const lv = d < 7 && dy < 0.8 && linhaLivre(k.x, k.z, s.x, s.z, k.y);
+    if (lv) {
+      const px = s.x + s.vx * 0.25 * (dif + 1) / 2, pz = s.z + s.vz * 0.25 * (dif + 1) / 2;
+      i.mx = px - k.x; i.mz = pz - k.z;
+      const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw), cosA = ((s.x - k.x) * fx + (s.z - k.z) * fz) / (d || 1);
+      if (d < (k.ch.soco ? [1.6, 1.9, 2.1] : [2.0, 2.4, 2.7])[dif] && cosA > 0.75 && k.cd <= 0 && k.lento <= 0 && !(s.acao && s.acao.tipo === 'pular' && !s.acao.rap && d > 2)) { i.atk = true; i.atkSeg = true; }
+    } else {
+      const l = botSegue(sv, k, s, dt, { raio: 0.8, rp: 0.35, tol: 0.8 });
+    }
+    return;
+  }
+  // sobrevivente caído conhecido
+  const caido = sv.S.filter(o => o.st === E.CAIDO && (o.vistoK || (k.mem[o.id] && sv.t - k.mem[o.id].t < 20))).sort((p, q) => dist2(p, k) - dist2(q, k))[0];
+  if (caido) {
+    if (sv.listaOpcoes(k).some(o => o.tipo === 'pegar' && o.alvo === caido)) { i.pref = { tipo: 'pegar', alvo: caido }; i.acao = true; return; }
+    botSegue(sv, k, caido, dt, { raio: 0.9, rp: 0.5, tol: 0.8 }); return;
+  }
+  if (k.ch.id === 'sentinela' && k.poderCd <= 0 && k.semVer > 6) i.poder = true;
+  // revelados pelo Pulso
+  const rev = sv.S.filter(o => o.revelado > 0 && o.st <= E.FER).sort((p, q) => dist2(p, k) - dist2(q, k))[0];
+  if (rev) { botSegue(sv, k, rev, dt, { raio: 1, rp: 0.5 }); return; }
+  // perdeu de vista: ir ao último ponto, seguir rastros e checar armários
+  if (B.ultimo && sv.t - B.ultimo.t < 12) {
+    const U = B.ultimo;
+    if (Math.hypot(U.x - k.x, U.z - k.z) < 1.5) {
+      const rastro = [...sv.marcas, ...sv.sangue].filter(m => m.t > U.t - 1 && Math.hypot(m.x - k.x, m.z - k.z) < 9 && Math.abs(m.y - k.y) < 1).sort((p, q) => q.t - p.t)[0];
+      if (rastro && dif > 0) { B.ultimo = { x: rastro.x, y: rastro.y, z: rastro.z, t: rastro.t, id: U.id }; }
+      else {
+        const m = sv.arm.filter(m => Math.hypot(m.fx - k.x, m.fz - k.z) < 7 && Math.abs(m.y - k.y) < 1 && m.checado !== U.t).sort((p, q) => dist2(p, k) - dist2(q, k))[0];
+        if (m && RND() < 0.6 + dif * 0.15) B.armario = { m, t: U.t };
+        B.ultimo = null;
+      }
+    } else { botSegue(sv, k, U, dt, { raio: 1, rp: 0.5 }); return; }
+  }
+  if (B.armario) {
+    const m = B.armario.m;
+    if (sv.listaOpcoes(k).some(o => o.tipo === 'abrirArm' && o.alvo === m)) { i.pref = { tipo: 'abrirArm', alvo: m }; i.acao = true; m.checado = B.armario.t; B.armario = null; return; }
+    botSegue(sv, k, { x: m.fx, y: m.y, z: m.fz }, dt, { raio: 0.5 }); B.armT = (B.armT || 0) + dt; if (B.armT > 6) { B.armario = null; B.armT = 0; } return;
+  }
+  // barulhos altos (pulo rápido, palete, explosão de gerador...)
+  const r = sv.ruidos.filter(r => sv.t - r.t < 3 && Math.hypot(r.x - k.x, r.z - k.z) < 45).sort((p, q) => q.t - p.t)[0];
+  if (r && (!B.ruido || r.t > B.ruido.t)) B.ruido = r;
+  if (B.ruido && sv.t - B.ruido.t < 10) {
+    if (Math.hypot(B.ruido.x - k.x, B.ruido.z - k.z) < 2) B.ruido = null;
+    else { botSegue(sv, k, B.ruido, dt, { raio: 1.5, rp: 0.8 }); return; }
+  }
+  // gemidos de feridos ouvidos de perto
+  for (const o of sv.S) if (o.st === E.FER && !o.armario && dist2(o, k) < 11 && Math.abs(o.y - k.y) < 2) { botSegue(sv, k, o, dt, { raio: 1, rp: 0.6 }); return; }
+  // patrulha: geradores com mais progresso, chutando os que estiverem avançados
+  B.pensa -= dt;
+  if (!B.patrulha || B.pensa <= 0) {
+    B.pensa = 14;
+    const gs = sv.ger.filter(g => !g.feito);
+    if (sv.energia || !gs.length) { const g = pick(sv.por); B.patrulha = { x: g.sx, y: 0, z: g.sz, por: true }; }
+    else B.patrulha = gs.map(g => ({ g, s: g.p * 60 - dist2(g, k) * 0.6 + rnd(0, 12)
+      + (k.pk && k.pk.urs && g.p > 0.5 && !g.trap && !g.regr ? 45 : 0)   // Armadilha de Urso: prefere chutar geradores avançados
+      + (g.olhoT > sv.t ? 40 : 0)                                       // De Olho em Vocês: vai ao gerador com aura vermelha
+      - (g.trap ? 30 : 0) })).sort((p, q) => q.s - p.s)[0].g;
+  }
+  const P = B.patrulha;
+  if (P.ocup && sv.listaOpcoes(k).some(o => o.tipo === 'chutar' && o.alvo === P)) { i.pref = { tipo: 'chutar', alvo: P }; i.acao = true; B.pensa = 0; return; }
+  if (dist2(P, k) < 2.2 && Math.abs(P.y - k.y) < 1) { B.pensa = Math.min(B.pensa, 0.3); }
+  botSegue(sv, k, { x: P.x, y: P.y, z: P.z }, dt, { raio: P.ocup ? 1.6 : 1.5, rp: 1 });
+}
+
+function rodaBots(sv, dt) {
+  for (const a of sv.atores) if (a.bot !== undefined || a.ehBot) { a.ehBot = true; if (a.k) botAssassino(sv, a, dt); else botSobrevivente(sv, a, dt); }
+}
+
+
+// ============================================================ PUCKS
+const PUCKS = {
+ fam: ['Familiarizado', 'Você vê a aura dos sobreviventes num alcance de {90/100/120} m, e eles veem a sua.'],
+ par: ['Parcerias Formadas', 'Após {15/10/5} s no mesmo gerador, o colega vira seu parceiro e um vê a aura do outro. Juntos, consertam {3/5/7}% mais rápido. A cura entre vocês é {25/50/75}% mais rápida. Se um levar golpe, ambos correm 30% mais por {8/10/12} s. Desativa se um for enganchado (recarga de 45 s).'],
+ ins: ['Instinto', 'Quando o assassino chega a 20 m, você vê a aura dele por {5/7/9} s e corre 40% mais nesse tempo. Recarga de 40 s.'],
+ man: ['Manobra Evasiva', 'Você pula janelas {30/45/60}% mais rápido. Recarga de 50 s.'],
+ adr: ['Adrenalina', 'Ao pular uma janela, você corre {20/25/30}% mais por {5/6/7} s. Recarga de 50 s.'],
+ sal: ['Salvador', 'Ao desenganchar alguém, por 60 s você cura {45/60/75}% mais rápido e conserta geradores {15/10/5}% mais devagar.'],
+ kar: ['Karma', 'Ao desenganchar alguém, você ganha o direito de sair sozinho do gancho (2 vezes por partida). Depois de sair, não pode curar nem ser curado por {120/90/60} s.'],
+ per: ['Perseverança', 'Suas poças de sangue somem {25/50/75}% mais rápido. No gancho, você vê a aura de todos os sobreviventes.'],
+ gru: ['Controle de Grupo', 'Com 2 ou mais no mesmo gerador, todos consertam {3/5/7}% mais rápido por pessoa nele, contando você. Acumula com o de outros.'],
+ cam: ['Mesmo Caminho', 'Sobreviventes a até {15/20/25} m correm {3/5/7}% mais, e você também. Acumula com o de outros.'],
+ cri: ['Estado Crítico', 'Você levanta aliados {45/60/75}% mais rápido e cura {5/10/15}% mais rápido para cada sobrevivente ferido ou caído.'],
+ lig: ['Me Ligue de Volta', 'Se alguém que você curou levar golpe, vocês veem a aura um do outro por {40/50/60} s, e você cura {30/40/50}% mais rápido nesse tempo.']
+};
+(() => {
+ const P = Servidor.prototype, V = (a, id, v) => a.pk && a.pk[id] ? v[a.pk[id] - 1] : 0;
+ const orig = {}; for (const n of ['passo', 'velocidade', 'iniciaAcao', 'processaAcao', 'opcoesS', 'atualizaGeradores', 'acerta', 'pendura', 'desengancha']) orig[n] = P[n];
+ const d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z, a.y - b.y);
+ const prep = sv => { if (sv._pk) return; sv._pk = 1; sv.atores.forEach((a, i) => {
+   let lista = (sv.cfg.pucks || [])[i] || [];
+   if (a.bot && !lista.length) {   // bot sem pucks: sorteia 4 pucks diferentes com níveis aleatórios (sem mexer no RND da partida)
+    let z = sv.cfg.seed ? ((sv.cfg.seed + 7919 * (i + 1)) >>> 0) : 0;
+    const r = () => sv.cfg.seed ? ((z = (Math.imul(z, 1664525) + 1013904223) >>> 0) / 4294967296) : Math.random();
+    const pick = (ids, q) => { for (let n = 0; n < q; n++) lista.push([ids.splice(Math.floor(r() * ids.length), 1)[0], 1 + Math.floor(r() * 3)]); };
+    lista = [];
+    if (a.k) { pick(KNORM.slice(), 3); pick(KESP[a.ch.id].slice(), 1); } else pick(Object.keys(PUCKS), 4);
+   }
+   a.pk = {}; let nN = 0, nE = 0;
+   for (const [id, n] of lista.slice(0, 4)) {
+    if (a.k) { const esp = KESP[a.ch.id].includes(id); if (!(esp ? nE < 1 : KNORM.includes(id) && nN < 3)) continue; if (esp) nE++; else nN++; }
+    else if (!PUCKS[id]) continue;
+    if (a.pk[id] === undefined) a.pk[id] = Math.max(1, Math.min(3, n | 0));
+   }
+   Object.assign(a, { cdP: {}, lig: {}, tj: {}, parc: null, cp: 0, ajud: 0, karma: 0, usos: 0, semCura: 0, salv: 0, instA: 0, instOk: true, adrA: 0, hitA: 0 }); }); };
+ const pronto = (sv, a, id) => a.pk && a.pk[id] && !(a.cdP[id] > sv.t);
+
+ P.passo = function (dt) {
+  prep(this); const t = this.t, K = this.K, vivos = this.S.filter(a => a.st < E.MORTO);
+  for (const a of this.S) { a.vm = 1; a.au = 0; }
+  const ver = (a, b) => { a.au |= 1 << b.id; };
+  for (const a of vivos) {
+   for (const o of vivos) if (o !== a) {
+    if (a.pk.fam && d(a, o) <= V(a, 'fam', [90, 100, 120])) { ver(a, o); ver(o, a); }
+    if (a.pk.cam && d(a, o) <= V(a, 'cam', [15, 20, 25])) { o.vm += V(a, 'cam', [.03, .05, .07]); a.perto = true; }
+    if (a.lig[o.id] > t) { ver(a, o); ver(o, a); }
+    if (a.st === E.GANCHO && a.pk.per) ver(a, o);
+    if (pronto(this, a, 'par') && !a.parc && o.st < E.GANCHO && a.acao && o.acao && a.acao.tipo === 'consertar' && o.acao.tipo === 'consertar' && a.acao.alvo === o.acao.alvo) {
+     a.tj[o.id] = (a.tj[o.id] || 0) + dt; if (a.tj[o.id] >= V(a, 'par', [15, 10, 5])) a.parc = o; }
+   }
+   if (a.perto) { a.vm += V(a, 'cam', [.03, .05, .07]); a.perto = false; }
+   if (a.parc) { ver(a, a.parc); ver(a.parc, a); }
+   if (a.pk.ins) {
+    if (d(a, K) > 20) a.instOk = true;
+    else if (a.instOk && pronto(this, a, 'ins') && a.st < E.CAIDO) { a.instOk = false; a.instA = t + V(a, 'ins', [5, 7, 9]); a.cdP.ins = t + 40; }
+    if (a.instA > t) { ver(a, K); a.vm += .4; }
+   }
+   if (a.adrA > t) a.vm += V(a, 'adr', [.2, .25, .3]);
+   if (a.hitA > t) a.vm += .3;
+  }
+  for (const a of this.atores) {
+   const h = []; for (const id in a.pk) { const cd = a.cdP[id] - t; h.push(PK_ALL[id][0] + ' ' + a.pk[id] + (cd > 0 ? ' · ' + Math.ceil(cd) + 's' : '')); }
+   if (a.karma) h.push('Karma pronto'); if (a.semCura > t) h.push('Sem cura ' + Math.ceil(a.semCura - t) + 's');
+   a.ph = h.join('\n');
+  }
+  for (const a of this.S) {
+   a.bg = 0;
+   a.bc = a.pk && a.st < E.CAIDO && !(a.semCura > t) ? (a.salv > t ? V(a, 'sal', [.45, .6, .75]) : 0) + V(a, 'cri', [.05, .1, .15]) * this.S.filter(o => o !== a && (o.st === E.FER || o.st === E.CAIDO)).length + (Object.values(a.lig || {}).some(x => x > t) ? V(a, 'lig', [.3, .4, .5]) : 0) : 0;
+  }
+  orig.passo.call(this, dt);
+  for (const a of this.S) if (a.st === E.SAUD && a.ajud) { a.cp |= a.ajud; a.ajud = 0; }
+ };
+ P.velocidade = function (a) { const v = orig.velocidade.call(this, a); return !a.k && a.st <= E.FER && !(a.recup > 0 || a.queda > 0) ? v * (a.vm || 1) : v; };
+ P.opcoesS = function (a, L) {
+  if (a.st === E.GANCHO && a.karma && !a.teste) { L.push({ tipo: 'escapar', rot: 'Karma: soltar-se' }); return; }
+  orig.opcoesS.call(this, a, L);
+  for (let i = L.length - 1; i >= 0; i--) if (L[i].tipo === 'curar' && (a.semCura > this.t || L[i].alvo.semCura > this.t)) L.splice(i, 1);
+ };
+ P.iniciaAcao = function (a) {
+  const ok = orig.iniciaAcao.call(this, a), ac = a.acao;
+  if (ok && ac && ac.tipo === 'pular' && !ac.pal && !a.k && pronto(this, a, 'man')) { ac.dur /= 1 + V(a, 'man', [.3, .45, .6]); a.cdP.man = this.t + 50; }
+  return ok;
+ };
+ P.processaAcao = function (a, dt) {
+  const ac = a.acao; if (!ac || a.k || !a.pk) return orig.processaAcao.call(this, a, dt);
+  if (ac.tipo === 'escapar' && a.karma && ac.t + dt >= ac.dur) {
+   a.acao = null; a.karma = 0; a.usos++; a.semCura = this.t + V(a, 'kar', [120, 90, 60]); this.desengancha(a, null); return; }
+  const al = ac.alvo, campo = ac.tipo === 'curar' ? 'cura' : ac.tipo === 'levantar' ? 'levanta' : null, antes = campo ? al[campo] : 0;
+  orig.processaAcao.call(this, a, dt);
+  if (campo && a.acao === ac) {
+   let m = 1;
+   if (campo === 'cura') {
+    if (a.parc === al || al.parc === a) m += Math.max(a.parc === al ? V(a, 'par', [.25, .5, .75]) : 0, al.parc === a ? V(al, 'par', [.25, .5, .75]) : 0);
+    if (a.salv > this.t) m += V(a, 'sal', [.45, .6, .75]);
+    m += V(a, 'cri', [.05, .1, .15]) * this.S.filter(o => o !== a && (o.st === E.FER || o.st === E.CAIDO)).length;
+    if (Object.values(a.lig).some(x => x > this.t)) m += V(a, 'lig', [.3, .4, .5]);
+    a.ajud |= 0; al.ajud |= 1 << a.id;
+   } else m += V(a, 'cri', [.45, .6, .75]);
+   if (campo === 'cura') a.bc = m - 1;
+   al[campo] = antes + (al[campo] - antes) * m;
+  }
+  if (ac.tipo === 'pular' && !ac.pal && !a.acao && pronto(this, a, 'adr')) { a.adrA = this.t + V(a, 'adr', [5, 6, 7]); a.cdP.adr = this.t + 50; }
+ };
+ P.atualizaGeradores = function (dt) {
+  for (const g of this.ger) {
+   if (g.feito) continue;
+   const w = g.ocup.filter(o => o && o.acao && o.acao.tipo === 'consertar' && o.acao.alvo === g), n = w.length; if (!n) continue;
+   const grupo = n > 1 ? n * w.reduce((s, a) => s + V(a, 'gru', [.03, .05, .07]), 0) : 0;
+   let extra = 0;
+   for (const a of w) {
+    const ini = extra; extra += grupo;
+    extra += Math.max(0, ...w.map(o => a.parc === o ? V(a, 'par', [.03, .05, .07]) : o.parc === a ? V(o, 'par', [.03, .05, .07]) : 0));
+    if (a.salv > this.t) extra -= V(a, 'sal', [.15, .1, .05]);
+    a.bg = extra - ini;
+   }
+   g.p += dt / T_GER * [0, 1, .85, .75, .65][n] * extra;
+  }
+  orig.atualizaGeradores.call(this, dt);
+ };
+ P.acerta = function (s, k) {
+  const st = s.st; orig.acerta.call(this, s, k); if (s.st === st || !s.pk) return;
+  for (const h of this.S) {
+   if (h.parc && (h === s || h.parc === s)) { h.hitA = h.parc.hitA = this.t + V(h, 'par', [8, 10, 12]); }
+   if (h !== s && h.pk.lig && (s.cp & (1 << h.id))) h.lig[s.id] = this.t + V(h, 'lig', [40, 50, 60]);
+  }
+ };
+ P.pendura = function (k, h) {
+  const v = k.carregando; orig.pendura.call(this, k, h); if (!v.pk) return;
+  for (const a of this.S) if (a.parc && (a === v || a.parc === v)) { a.parc = null; a.tj = {}; a.cdP.par = this.t + 45; }
+ };
+ P.desengancha = function (v, q) {
+  orig.desengancha.call(this, v, q); if (!q || !q.pk) return;
+  if (q.pk.sal) q.salv = this.t + 60;
+  if (q.pk.kar && q.usos < 2) q.karma = 1;
+ };
+})();
+
+// ============================================================ PUCKS DE ASSASSINO
+const KPUCKS = {
+ abt: ['Abate em Sequência', 'Ao ferir um sobrevivente, você corre {3/5/7}% mais por {4/8/12} s. O efeito acumula e o tempo reinicia a cada golpe.'],
+ sma: ['Sangue em Mãos', 'As poças de sangue duram {3/5/7} s a mais e ficam maiores.'],
+ svo: ['Sem Volta', 'Ao pular uma janela, você a bloqueia por {3/5/7} s. Recarga de 30 s.'],
+ olh: ['De Olho em Vocês', 'Com mais de um sobrevivente no mesmo gerador, você vê a aura dele em vermelho por {3/4/5} s. Recarga de 45 s.'],
+ pre: ['Pressão Absoluta', 'O raio de terror aumenta {50/75/100}%.'],
+ gri: ['Grite Pra Mim', 'Sobreviventes no seu raio de terror gritam a cada {30/25/20} s e têm a aura revelada para você.'],
+ des: ['Desespero', 'Os testes de gerador e de cura ficam {20/40/60}% mais rápidos.'],
+ aba: ['Abandono', 'Sobreviventes caídos perdem vida {3/5/7}% mais rápido.'],
+ tch: ['Tô Chegando', 'Quando a aura de sobreviventes é revelada, você corre {3/5/7}% mais, e mais {1/2/3}% por sobrevivente revelado, enquanto durar a revelação.'],
+ inv: ['Invisível', 'Remove por completo o raio de terror e a luz vermelha à sua frente.'],
+ vme: ['Você Me Vê, Eu Te Vejo', 'Quando sua aura é revelada, você vê por 5 s a aura do sobrevivente que a revelou.'],
+ ica: ['Instinto de Caçadora', 'Ao derrubar um sobrevivente, a recarga da besta diminui {5/10/15} s.'],
+ env: ['Tiro Envenenado', 'Virotes que acertam envenenam: o sobrevivente corre, pula janelas, cura e conserta geradores {5/10/15}% mais devagar até ser curado.'],
+ urs: ['Armadilha de Urso', 'Ao chutar um gerador com mais de 50% de progresso, ele ganha uma armadilha: o primeiro sobrevivente que o consertar leva um golpe. Aura cinza (armada) e azul (ativada).']
+};
+const KNORM = ['abt', 'sma', 'svo', 'olh', 'pre', 'gri', 'des', 'aba'];
+const KESP = { sentinela: ['tch', 'inv', 'vme'], cacadora: ['ica', 'env', 'urs'] };
+const PK_ALL = Object.assign({}, PUCKS, KPUCKS);
+const PK_NOME = Object.fromEntries(Object.entries(PK_ALL).map(([k, p]) => [p[0], k]));
+const temNivel = id => /\{/.test(PK_ALL[id][1]);
+// nível de uma puck: no servidor vem de a.pk; no cliente online só chega o texto de status (a.ph)
+function pkLv(a, id) {
+  if (a.pk && Object.keys(a.pk).length) return a.pk[id] | 0;
+  if (a._phc !== a.ph) { a._phc = a.ph; a._phm = {}; for (const ln of (a.ph || '').split('\n')) { const m = /^(.+?) (\d)(?: · \d+s)?$/.exec(ln); if (m && PK_NOME[m[1]]) a._phm[PK_NOME[m[1]]] = +m[2]; } }
+  return (a._phm && a._phm[id]) | 0;
+}
+function terrorK(K) { if (pkLv(K, 'inv')) return 0; const l = pkLv(K, 'pre'); return K.ch.terror * (1 + (l ? [.5, .75, 1][l - 1] : 0)); }
+(() => {
+ const P = Servidor.prototype, V = (a, id, v) => a.pk && a.pk[id] ? v[a.pk[id] - 1] : 0;
+ const o = {}; for (const n of ['passo', 'velocidade', 'iniciaAcao', 'processaAcao', 'atualizaGeradores', 'acerta', 'atualizaProjeteis', 'criaTeste']) o[n] = P[n];
+ const pr = (sv, a, id) => a.pk && a.pk[id] && !(a.cdP[id] > sv.t);
+ P.passo = function (dt) {
+  o.passo.call(this, dt);
+  const K = this.K, t = this.t; if (this.fim || !K.pk) return;
+  const vivos = this.S.filter(s => s.st < E.MORTO && s.st !== E.FUGIU);
+  this.sbx = V(K, 'sma', [3, 5, 7]);
+  // velocidade do assassino: Tô Chegando + Abate em Sequência
+  const nRev = vivos.filter(s => s.revelado > 0).length; let m = 1;
+  if (K.pk.tch && nRev) m += V(K, 'tch', [.03, .05, .07]) + nRev * V(K, 'tch', [.01, .02, .03]);
+  if (K.abtT > t) m += K.abtN * V(K, 'abt', [.03, .05, .07]); else K.abtN = 0;
+  K.kvm = m;
+  // Você Me Vê, Eu Te Vejo: quem revelou a aura do assassino tem a sua revelada por 5 s
+  if (K.pk.vme) for (const s of vivos) { const v = (s.au & (1 << K.id)) ? 1 : 0; if (v && !s.vmeA) s.revelado = Math.max(s.revelado, 5); s.vmeA = v; }
+  // Grite Pra Mim
+  const tr = terrorK(K), gi = V(K, 'gri', [30, 25, 20]);
+  if (gi && tr > 0) for (const s of vivos) if (s.st <= E.CAIDO && !s.armario && Math.hypot(s.x - K.x, s.z - K.z, (s.y - K.y) * 2) < tr) {
+   s.gritaT = (s.gritaT || 0) + dt;
+   if (s.gritaT >= gi) { s.gritaT = 0; s.revelado = Math.max(s.revelado, 4); this.ruido(s.x, s.y, s.z, 'grito'); }
+  }
+  // De Olho em Vocês
+  if (K.pk.olh) for (const g of this.ger) { if (g.feito) continue;
+   if (g.ocup.filter(x => x && x.acao && x.acao.tipo === 'consertar' && x.acao.alvo === g).length > 1 && pr(this, K, 'olh')) { g.olhoT = t + V(K, 'olh', [3, 4, 5]); K.cdP.olh = t + 45; } }
+  // Abandono
+  const ab = V(K, 'aba', [.03, .05, .07]); if (ab) for (const s of this.S) if (s.st === E.CAIDO && s.sangra > 0) s.sangra -= dt * ab;
+  // veneno: some ao ser curado; aparece no texto de status
+  for (const s of this.S) { if (s.venen && s.st === E.SAUD) s.venen = 0; if (s.venen) s.ph = (s.ph ? s.ph + '\n' : '') + 'Envenenado'; }
+ };
+ P.velocidade = function (a) { const v = o.velocidade.call(this, a); return a.k ? v * (a.kvm || 1) : (a.venen ? v * (1 - a.venen) : v); };
+ P.atualizaProjeteis = function (dt) { this._proj = true; o.atualizaProjeteis.call(this, dt); this._proj = false; };
+ P.acerta = function (s, k) {
+  const st = s.st, K = this.K; o.acerta.call(this, s, k); if (s.st === st || !K.pk) return;
+  if (K.pk.abt) { K.abtN = (K.abtT > this.t ? K.abtN : 0) + 1; K.abtT = this.t + V(K, 'abt', [4, 8, 12]); }
+  if (K.pk.ica && s.st === E.CAIDO) K.poderCd -= V(K, 'ica', [5, 10, 15]);
+  if (this._proj && K.pk.env) { s.venen = V(K, 'env', [.05, .1, .15]); this.evento('aviso', { msg: s.nome + ' foi envenenado!' }); }
+ };
+ P.iniciaAcao = function (a) {
+  const ok = o.iniciaAcao.call(this, a), ac = a.acao;
+  if (ok && ac && !a.k) {
+   if (ac.tipo === 'pular' && a.venen) ac.dur *= 1 + a.venen;
+   if (ac.tipo === 'consertar' && ac.alvo.trap) { const g = ac.alvo; g.trap = false; g.trapT = this.t + 10; this.ruido(g.x, g.y, g.z, 'grito'); this.evento('aviso', { msg: a.nome + ' caiu na armadilha!' }); this.acerta(a, this.K); }
+  }
+  return ok;
+ };
+ P.processaAcao = function (a, dt) {
+  const ac = a.acao, K = this.K, gk = a.k && ac && ac.tipo === 'chutar' ? ac.alvo : null, g0 = gk ? gk.p : 0;
+  const cura = ac && ac.tipo === 'curar' ? ac.alvo : null, c0 = cura ? cura.cura : 0;
+  o.processaAcao.call(this, a, dt);
+  if (gk && gk.p < g0 && g0 > 0.5 && K.pk && K.pk.urs && !gk.trap) gk.trap = true;
+  if (cura && a.acao === ac) { const pen = (a.venen || 0) + (cura.venen || 0); if (pen) cura.cura = c0 + (cura.cura - c0) * Math.max(0.3, 1 - pen); }
+  if (a.k && ac && ac.tipo === 'pular' && !ac.pal && a.acao !== ac && ac.t >= ac.dur && pr(this, a, 'svo')) {
+   const x = V(a, 'svo', [3, 5, 7]); ac.alvo.bloq = Math.max(ac.alvo.bloq, x); a.cdP.svo = this.t + 30; this.evento('janelaBloq', { x: ac.alvo.x, y: ac.alvo.y, z: ac.alvo.z, s: x });
+  }
+ };
+ P.atualizaGeradores = function (dt) {
+  const pre = this.ger.map(g => g.p), pens = this.ger.map(g => { const w = g.ocup.filter(x => x && x.acao && x.acao.tipo === 'consertar' && x.acao.alvo === g); return w.length ? w.reduce((q, x) => q + (x.venen || 0), 0) / w.length : 0; });
+  o.atualizaGeradores.call(this, dt);
+  this.ger.forEach((g, i) => { if (pens[i] && !g.feito && g.p > pre[i]) g.p = pre[i] + (g.p - pre[i]) * (1 - pens[i]); });
+ };
+ P.criaTeste = function (a, tipo) { o.criaTeste.call(this, a, tipo); const x = V(this.K, 'des', [.2, .4, .6]); if (x && a.teste && tipo !== 'luta') a.teste.dur /= 1 + x; };
+})();
 /*COMPARTILHADO>>*/
 // =====================================================================
 // 6. RENDERIZAÇÃO — WebGL puro (sem bibliotecas). Cenário estático em um
