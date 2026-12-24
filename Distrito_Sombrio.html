@@ -1352,6 +1352,7 @@ class Servidor {
     const v = this.velocidade(a) * (l > 0.15 ? 1 : 0);
     const vx = l > 0.01 ? mx / l * v : 0, vz = l > 0.01 ? mz / l * v : 0;
     if (a.k && typeof a.in.olhar === 'number') a.yaw = a.in.olhar; // 1ª pessoa: corpo segue a mira
+    else if (a.luz && typeof a.in.dir === 'number') a.yaw = a.in.dir;
     else if (l > 0.15) {
       const alvo = Math.atan2(mx, mz); let d = alvo - a.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
       a.yaw += clamp(d, -dt * (a.k ? 9 : 14), dt * (a.k ? 9 : 14));
@@ -2332,7 +2333,7 @@ function botAssassino(sv, k, dt) {
     else { botSegue(sv, k, B.ruido, dt, { raio: 1.5, rp: 0.8 }); return; }
   }
   // gemidos de feridos ouvidos de perto
-  for (const o of sv.S) if (o.st === E.FER && !o.armario && dist2(o, k) < 11 && Math.abs(o.y - k.y) < 2) { botSegue(sv, k, o, dt, { raio: 1, rp: 0.6 }); return; }
+  for (const o of sv.S) if (o.st === E.FER && !o.armario && !(o.inv > 0) && dist2(o, k) < 11 && Math.abs(o.y - k.y) < 2) { botSegue(sv, k, o, dt, { raio: 1, rp: 0.6 }); return; }
   // patrulha: geradores com mais progresso, chutando os que estiverem avançados
   B.pensa -= dt;
   if (!B.patrulha || B.pensa <= 0) {
@@ -3192,7 +3193,7 @@ const RM = {
     gl.vertexAttribPointer(0, 3, FL, false, 28, 0); gl.vertexAttribPointer(1, 3, gl.BYTE, true, 28, 12);
     gl.vertexAttribPointer(2, 2, FL, false, 28, 16); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 28, 24);
     for (const e of this.lista) {
-      gl.uniformMatrix4fv(u.M, false, e.m); gl.uniformMatrix4fv(u.B, false, e.b); gl.uniform3fv(u.tint, e.c); gl.uniform4fv(u.art, e.art); gl.uniform2fv(u.alt, e.alt);
+      gl.uniformMatrix4fv(u.M, false, e.m); gl.uniformMatrix4fv(u.B, false, e.b); gl.uniform3fv(u.tint, e.c); gl.uniform1f(u.alfa, e.a || 1); if (e.a) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); } else gl.disable(gl.BLEND); gl.uniform4fv(u.art, e.art); gl.uniform2fv(u.alt, e.alt);
       gl.drawElements(gl.TRIANGLES, M.ni, gl.UNSIGNED_SHORT, M.iOff);
     }
     for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i);
@@ -3266,7 +3267,7 @@ const RN = {
     gl.vertexAttribPointer(0, 3, FL, false, 28, 0); gl.vertexAttribPointer(1, 3, gl.BYTE, true, 28, 12);
     gl.vertexAttribPointer(2, 2, FL, false, 28, 16); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, 28, 24);
     for (const e of this.lista) {
-      gl.uniformMatrix4fv(u.M, false, e.m); gl.uniformMatrix4fv(u.B, false, e.b); gl.uniform3fv(u.tint, e.c); gl.uniform4fv(u.art, e.art); gl.uniform2fv(u.alt, e.alt);
+      gl.uniformMatrix4fv(u.M, false, e.m); gl.uniformMatrix4fv(u.B, false, e.b); gl.uniform3fv(u.tint, e.c); gl.uniform1f(u.alfa, e.a || 1); if (e.a) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); } else gl.disable(gl.BLEND); gl.uniform4fv(u.art, e.art); gl.uniform2fv(u.alt, e.alt);
       gl.drawElements(gl.TRIANGLES, M.ni, gl.UNSIGNED_SHORT, M.iOff);
     }
     for (let i = 0; i < 4; i++) gl.disableVertexAttribArray(i);
@@ -4146,7 +4147,7 @@ function montaSala() {
   if (J.papel === 0) {
     ordemSobs().forEach((s, i) => vagas.push(`<span class="vaga ${i === 0 ? 'eu' : 'bot'}">${SOBREVIVENTES[s].nome}${i === 0 ? ' (você)' : ''}</span>`));
     vagas.push('<span class="vs">×</span>');
-    vagas.push(`<span class="vaga k bot">${ASSASSINOS[J.kBot].nome}</span>`);
+    vagas.push(`<span class="vaga k bot">Assassino surpresa</span>`);
   } else {
     SOBREVIVENTES.forEach(s => vagas.push(`<span class="vaga bot">${s.nome}</span>`));
     vagas.push('<span class="vs">×</span>');
@@ -5167,9 +5168,9 @@ for (const n of ['passo', 'velocidade', 'acerta', 've', 'alvoAtaque', 'opcoesS',
 
 // ---------- slot de item ao lado das pucks e itens na loja
 const ITEM_INFO = {
-  lanterna: ['🔦', 'Mire no rosto do assassino por 3 s para cegá-lo por 3,5 s. Bateria de 15 s.'],
+  lanterna: ['🔦', 'Mire no rosto do assassino por 3 s para cegá-lo por 3,5 s. Bateria de 300 s.'],
   carta: ['🃏', 'Joga uma carta que vira um portal por 5 s. Recarga de 45 s.'],
-  caixa: ['🧰', 'Conserta geradores 10% mais rápido. Dura 40 s de uso.'],
+  caixa: ['🧰', 'Conserta geradores 10% mais rápido. Dura 160 s de uso.'],
   adrenalina: ['💉', '7% de velocidade por 10 s; levanta você se estiver caído. Recarga de 45 s.'],
   capuz: ['🥷', 'Agache parado para ficar invisível por 7 s. Recarga de 45 s.'],
   coroa: ['👑', 'Agache 15 s perto de um aliado para marcá-lo e tomar o próximo golpe por ele. Recarga de 45 s.'] };
@@ -5200,6 +5201,7 @@ let quem = null, posto = false;
 const X = new Xf(), preto = [0.04, 0.03, 0.05], metal = [0.62, 0.62, 0.66];
 const veste = (x, p, sx, sy, ka) => {
   const a = quem; if (!a) return; posto = true;
+  if (a.inv > 0) return;
   const L = R.din, B = (c, cx, cy, cz, hx, hy, hz, e = 0) => L.caixa(X.m, cx, cy, cz, hx, hy, hz, c, e);
   const coluna = () => { X.m.set(x.m); return X.t(0, 0.92, 0).rx(p.incl || 0).t(0, -0.92, 0); };
   if (a.it === 'capuz') {
@@ -5221,7 +5223,7 @@ const veste = (x, p, sx, sy, ka) => {
     else if (a.it === 'caixa') { B([0.68, 0.1, 0.08], 0, -0.17, 0, 0.09, 0.09, 0.2); B(metal, 0, -0.07, 0, 0.095, 0.012, 0.205); B(preto, 0, 0, 0, 0.018, 0.018, 0.09); for (const l of [-1, 1]) B(preto, 0, -0.035, l * 0.08, 0.018, 0.04, 0.015); }
   }
 };
-for (const M of [RM, RN]) { const poe = M.poe; M.poe = function (x, p, cor) { poe.call(this, x, p, cor); veste(x, p, this.META.ombro[0], this.META.ombro[1], 0.55); }; }
+for (const M of [RM, RN]) { const poe = M.poe; M.poe = function (x, p, cor) { poe.call(this, x, p, cor); if (quem && quem.inv > 0) this.lista[this.lista.length - 1].a = 0.3; veste(x, p, this.META.ombro[0], this.META.ombro[1], 0.55); }; }
 const da = desenhaAtor;
 desenhaAtor = function (L, x, a, t, sv, cores) {
   quem = !a.k && !cores && a.it ? a : null; posto = false;
@@ -5237,7 +5239,7 @@ const prep = sv => {
   const ids = Object.keys(ITENS);
   sv.atores.forEach((a, i) => { if (a.k) { a.cego = 0; return; }
     const it = (sv.cfg.itens || [])[i] || (!a.bot && a === J.eu ? J.item : ids[Math.floor(Math.random() * ids.length)]);
-    Object.assign(a, { it, bat: it === 'lanterna' ? 15 : it === 'caixa' ? 40 : 0, rec: 0, luz: false, foco: 0, inv: 0, armado: false, adr: 0, adrCaido: false, marca: null, tMarca: 0 }); });
+    Object.assign(a, { it, bat: it === 'lanterna' ? 300 : it === 'caixa' ? 160 : 0, rec: 0, luz: false, foco: 0, inv: 0, armado: false, adr: 0, adrCaido: false, marca: null, tMarca: 0 }); });
 };
 const sorteia = sv => { // lugar livre perto de um gerador qualquer
   for (let n = 0; n < 80; n++) {
@@ -5252,7 +5254,7 @@ const usa = (sv, a) => {
   if (a.rec > 0) return;
   if (a.it === 'adrenalina' && a.st <= E.CAIDO) {
     if (a.st === E.CAIDO) { a.st = E.FER; a.adrCaido = true; a.levanta = 0; }
-    a.adr = 10; a.rec = 45;
+    a.adr = 10; a.rec = 45; sv.evento('adren', { a: a.id });
   } else if (a.it === 'capuz' && a.st <= E.FER && !a.inv) a.armado = true;
   else if (a.it === 'carta' && a.st <= E.FER && !a.armario && !sv.cartas.some(c => c.dono === a)) {
     const yaw = a.in.dir ?? a.yaw, nx = Math.sin(yaw), nz = Math.cos(yaw);
@@ -5332,12 +5334,27 @@ S.opcoesS = function (a, L) { if (!(a.inv > 0)) o.opcoesS.call(this, a, L); };
 // ---------- bots
 const bs = botSobrevivente, ba = botAssassino;
 botSobrevivente = function (sv, a, dt) {
-  bs(sv, a, dt); a.in.dir = undefined; if (!sv.itensOk) return;
-  const K = sv.K, d = dist2(a, K), perto = d < 9 && a.st <= E.FER;
-  if (a.it === 'lanterna') { a.in.item = perto !== a.luz && a.bat > 0; if (a.luz) a.in.dir = Math.atan2(K.x - a.x, K.z - a.z); }
-  else if (a.it === 'adrenalina') a.in.item = !a.rec && (perto || (a.st === E.CAIDO && d > 6));
-  else if (a.it === 'carta') { a.in.item = !a.rec && perto && d > 4; }
-  else if (a.it === 'capuz') { a.in.item = !a.rec && perto && !a.armado; if ((a.armado && perto) || a.inv > 0) { a.in.agacha = true; a.in.mx = a.in.mz = 0; a.in.acao = false; } }
+  bs(sv, a, dt); a.in.dir = undefined; if (!sv.itensOk || a.st >= E.GANCHO) return;
+  const K = sv.K, i = a.in, d = Math.abs(K.y - a.y) < 3 ? dist2(a, K) : 99;
+  const antes = a.dAnt ?? d; a.dAnt = d;
+  a.perigo = d < antes - 0.001 ? 0.6 : Math.max(0, (a.perigo || 0) - dt); // o assassino está se aproximando
+  const olha = ((a.x - K.x) * Math.sin(K.yaw) + (a.z - K.z) * Math.cos(K.yaw)) / (d || 1); // 1 = virado para mim
+  const parar = () => { i.mx = i.mz = 0; i.acao = false; };
+  if (a.it === 'lanterna') { // só gasta bateria quando dá para cegar (inclusive para salvar quem é carregado)
+    const quer = a.bat > 0 && !K.cego && a.st <= E.FER && d > 2.5 && d < 9.5 && olha > 0.45 && visao(K.x, K.y + 1.9, K.z, a.x, a.y + 1.1, a.z);
+    i.item = quer !== a.luz; if (quer) { i.dir = Math.atan2(K.x - a.x, K.z - a.z); if (K.carregando || d < 7) parar(); }
+  } else if (a.it === 'adrenalina') {
+    i.item = !a.rec && ((a.st === E.CAIDO && !(K.acao && K.acao.alvo === a) && (d > 6 || K.carregando)) || (a.st === E.FER && d < 8 && (a.emCaca || a.perigo > 0)));
+  } else if (a.it === 'carta') { // fuga: joga o portal à frente, correndo, com alguma vantagem
+    i.item = !a.rec && a.st <= E.FER && (a.emCaca || (a.perigo > 0 && olha > 0.6)) && d > 3.5 && d < 11 && Math.hypot(i.mx, i.mz) > 0.3;
+  } else if (a.it === 'capuz') { // some antes de ser alcançado
+    const some = !a.rec && a.st <= E.FER && !K.carregando && d > 3 && d < 14 && a.perigo > 0;
+    i.item = some && !a.armado && !a.inv;
+    if ((a.armado && d < 14) || (a.inv > 0 && d < 16)) { i.agacha = true; parar(); }
+  } else if (a.it === 'coroa' && a.st === E.SAUD && !a.marca && !a.rec && d > 14 && !a.emCaca) { // marca um aliado com antecedência
+    const al = sv.S.filter(o => o !== a && o.st <= E.FER && !o.armario && dist2(o, a) < 30).sort((p, q) => (q.st === E.FER) - (p.st === E.FER) || dist2(p, a) - dist2(q, a))[0];
+    if (al) { if (dist2(al, a) > 1.6 || Math.abs(al.y - a.y) > 0.8) { botSegue(sv, a, al, dt, { raio: 1.3, rp: 0.6 }); i.agacha = false; i.acao = false; } else { i.agacha = true; parar(); } }
+  }
 };
 botAssassino = function (sv, k, dt) {
   if (k.cego > 0) { const i = k.in; i.mx = i.mz = 0; i.acao = i.atk = i.poder = i.soltar = false; return; }
@@ -5351,17 +5368,18 @@ let pedido = false;
 $('bItem').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pedido = true; });
 addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && J.tela === 'jogo') pedido = true; });
 const en = entrada, pe = processaEventos, md = montaDinamico, dp = desenhaPose, hu = hud;
-entrada = function () { en(); const e = J.eu; if (!e.k) { e.in.item = pedido; e.in.dir = J.cam.th + Math.PI; } pedido = false; };
+entrada = function () { en(); const e = J.eu; if (!e.k) { if (pedido) e.in.item = true; e.in.dir = J.cam.th + Math.PI; } pedido = false; };
 processaEventos = function () {
   const sv = J.sv, eu = J.eu;
   for (const ev of sv.ev) {
     if (ev.tipo === 'cegou' && (eu.k || eu.id === ev.a)) { Som.tom(1400, 0.6, 0.35, 'square', 500); notifica(eu.k ? 'Você foi cegado!' : 'Você cegou o assassino!'); }
+    if (ev.tipo === 'adren' && eu.id === ev.a) { Som.tom(500, 0.35, 0.3, 'triangle', 1100); notifica('Adrenalina! +7% de velocidade por 10 s'); }
     if (ev.tipo === 'marcou' && (eu.id === ev.a || eu.id === ev.b)) notifica('Marca de proteção aplicada');
     if (ev.tipo === 'portal' && eu.id === ev.a) { Som.tom(300, 0.4, 0.3, 'sine', 900); notifica('Você foi teleportado!'); }
   }
   pe();
 };
-desenhaPose = function (L, x, a, t, sv, cores) { if (a.inv > 0 && a !== J.eu) return; dp(L, x, a, t, sv, cores); };
+desenhaPose = function (L, x, a, t, sv, cores) { if (a.inv > 0 && J.eu.k) return; dp(L, x, a, t, sv, cores); };
 montaDinamico = function (t) {
   md(t); const sv = J.sv, eu = J.eu, L = R.din, A = R.aura, x = R.xf;
   const am = [1, 0.85, 0.1], tintas = { pele: am, cabelo: am, camisa: am, calca: am, extra: am };
@@ -5387,10 +5405,109 @@ hud = function (t) {
   if (e.k || !e.it) return;
   const seg = v => Math.ceil(v) + 's';
   const est = e.it === 'lanterna' ? (e.bat <= 0 ? 'sem bateria' : (e.luz ? 'ligada ' : '') + seg(e.bat)) : e.it === 'caixa' ? (e.bat > 0 ? seg(e.bat) : 'gasta')
-    : e.inv > 0 ? 'invisível ' + seg(e.inv) : e.armado ? 'agache' : e.marca ? 'marcado' : e.rec > 0 ? seg(e.rec)
+    : e.adr > 0 ? 'ativa ' + seg(e.adr) : e.inv > 0 ? 'invisível ' + seg(e.inv) : e.armado ? 'agache' : e.marca ? 'marcado' : e.rec > 0 ? seg(e.rec)
     : e.it === 'coroa' ? (e.tMarca ? seg(15 - e.tMarca) : 'agache perto') : 'usar';
   const html = { lanterna: 'Lanterna', carta: 'Carta', caixa: 'Ferramentas', adrenalina: 'Adrenalina', capuz: 'Capuz', coroa: 'Coroa' }[e.it] + '<br>' + est;
   if (b._h !== html) b.innerHTML = b._h = html;
+};
+}
+
+// ================= ASSASSINO BOT MAIS PERIGOSO (Fácil / Normal / Difícil) =================
+{
+const S = Servidor.prototype, passo = S.passo, vel = S.velocidade, ve = S.ve, ba = botAssassino;
+const nivel = k => k.dif ?? 1;
+S.velocidade = function (a) { const v = vel.call(this, a); return a.k && a.ehBot && !a.mira && !a.carregando ? v * [1, 1.07, 1.13][nivel(a)] : v; };
+S.passo = function (dt) {
+  const k = this.K;
+  if (k.ehBot) { const n = nivel(k); // se recupera mais rápido dos golpes, atordoamentos e da besta
+    k.lento = Math.max(0, k.lento - dt * [0, 0.3, 0.55][n]); k.cd = Math.max(0, k.cd - dt * [0, 0.2, 0.4][n]);
+    k.atord = Math.max(0, k.atord - dt * [0, 0.2, 0.4][n]); if (k.ch.id === 'cacadora') k.poderCd = Math.max(0, k.poderCd - dt * [0, 0.5, 1][n]); }
+  passo.call(this, dt);
+};
+S.ve = function (k, s) { // visão mais longa e mais aberta; itens (capuz, lanterna) continuam valendo
+  if (ve.call(this, k, s)) return true;
+  if (!k.ehBot || !nivel(k) || k.cego > 0 || s.inv > 0 || s.armario || s.st >= E.CARR) return false;
+  const d = dist2(k, s), n = nivel(k); if (d > [30, 36, 42][n] || (s.in.agacha && s.sp < 1.5 && d > 12)) return false;
+  if (d > 6 && ((s.x - k.x) * Math.sin(k.yaw) + (s.z - k.z) * Math.cos(k.yaw)) / d < Math.cos([1.15, 1.4, 1.6][n])) return false;
+  return visao(k.x, k.y + 1.9, k.z, s.x, s.y + 1.1, s.z);
+};
+botAssassino = function (sv, k, dt) {
+  const n = nivel(k), B = k.bot || (k.bot = { rp: 0, pensa: 0, patrulha: null });
+  if (n && !k.carregando) {
+    // prefere o ferido que está à vista: um golpe derruba
+    const f = sv.S.filter(o => o.vistoK && o.st === E.FER && !o.armario && !(o.inv > 0)).sort((p, q) => dist2(p, k) - dist2(q, k))[0];
+    if (f && (!k.caca || (k.caca.st === E.SAUD && dist2(f, k) < dist2(k.caca, k) + 6))) k.caca = f;
+    // faro: sem ninguém à vista há um tempo, vai atrás de quem está no gerador
+    B.faro = k.caca ? 0 : (B.faro || 0) + dt;
+    if (B.faro > [99, 14, 8][n]) { B.faro = 0;
+      const alvos = sv.S.filter(o => o.st <= E.FER && !o.armario && !(o.inv > 0));
+      const o = alvos.find(o => o.acao && o.acao.tipo === 'consertar') || alvos.sort((p, q) => dist2(p, k) - dist2(q, k))[0];
+      if (o) { B.ruido = { x: o.x, y: o.y, z: o.z, t: sv.t }; B.ultimo = null; B.patrulha = null; }
+    }
+  }
+  ba(sv, k, dt);
+};
+// sorteia o assassino bot a cada partida: a Caçadora aparece em cerca de 40% delas
+const ip = iniciaPartida;
+iniciaPartida = function () { if (J.papel === 0) J.kBot = Math.random() < 0.4 ? 1 : 0; return ip.apply(this, arguments); };
+}
+
+// ================= FACHO DA LANTERNA E CÍRCULO DO CAPUZ =================
+{
+// círculo cinza no chão: mostra o tempo de invisibilidade que resta
+const md = montaDinamico;
+montaDinamico = function (t) {
+  md(t); if (J.eu.k) return; const L = R.din, x = R.xf;
+  for (const a of J.sv.S) if (a.inv > 0) for (let n = 0; n < 32; n++) {
+    const an = n / 32 * 6.2832, on = n / 32 < a.inv / 7;
+    x.reset().t(a.x + Math.sin(an) * 0.65, a.y + 0.04, a.z + Math.cos(an) * 0.65).ry(an);
+    L.caixa(x.m, 0, 0, 0, 0.066, 0.012, 0.05, on ? [0.75, 0.75, 0.75] : [0.16, 0.16, 0.16], on ? 0.9 : 0.3);
+  }
+};
+// facho: cone translúcido (respeita paredes) + luzes que iluminam o chão e o que estiver na frente
+let prog = null, buf = null, uP, uV, falhou = false;
+const prepara = gl => {
+  const sh = (tipo, src) => { const o = gl.createShader(tipo); gl.shaderSource(o, src); gl.compileShader(o); return o; };
+  prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec4 q;uniform mat4 P,V;varying float a;void main(){a=q.w;gl_Position=P*V*vec4(q.xyz,1.);}'));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying float a;void main(){gl_FragColor=vec4(1.,.95,.75,a);}'));
+  gl.bindAttribLocation(prog, 0, 'q'); gl.linkProgram(prog);
+  falhou = !gl.getProgramParameter(prog, gl.LINK_STATUS);
+  uP = gl.getUniformLocation(prog, 'P'); uV = gl.getUniformLocation(prog, 'V'); buf = gl.createBuffer();
+};
+const quadro = R.quadro;
+R.quadro = function (cam, amb) {
+  const fachos = [];
+  if (J.sv) for (const a of J.sv.S) if (a.luz) {
+    const d = a.in.dir ?? a.yaw, dx = Math.sin(d), dz = Math.cos(d), y = a.y + (a.in.agacha ? 0.75 : 1.1);
+    let len = 0.5; while (len < 10 && visao(a.x, y, a.z, a.x + dx * (len + 0.5), y, a.z + dz * (len + 0.5))) len += 0.5;
+    fachos.push({ x: a.x + dx * 0.45, y, z: a.z + dz * 0.45, dx, dz, len, eu: a === J.eu });
+  }
+  fachos.sort((p, q) => q.eu - p.eu);
+  if (fachos.length) { const f = fachos[0]; // usa as 3 últimas luzes do quadro
+    [[0.25, 3.5, 0.9], [0.55, 4.5, 1.3], [0.95, 5, 1.5]].forEach(([q, raio, forca], n) => {
+      const i = (13 + n) * 4, d = f.len * q;
+      this.Lp.set([f.x + f.dx * d, f.y - 0.2, f.z + f.dz * d, raio], i); this.Lc[i] = forca; this.Lc[i + 1] = forca * 0.95; this.Lc[i + 2] = forca * 0.75;
+    }); }
+  quadro.call(this, cam, amb);
+  if (!fachos.length || falhou) return;
+  const gl = this.gl; if (!prog) prepara(gl); if (falhou) return;
+  const v = [];
+  for (const f of fachos) for (const [abre, alfa] of [[0.17, 0.16], [0.09, 0.2]]) {
+    const r = f.len * abre, ex = f.x + f.dx * f.len, ez = f.z + f.dz * f.len;
+    const borda = n => { const an = n / 20 * 6.2832, c = Math.cos(an) * r; return [ex + f.dz * c, f.y + Math.sin(an) * r, ez - f.dx * c, 0]; };
+    for (let n = 0; n < 20; n++) v.push(f.x, f.y, f.z, alfa, ...borda(n), ...borda(n + 1));
+  }
+  const ligados = [1, 2, 3, 4, 5, 6, 7].filter(i => gl.getVertexAttrib(i, gl.VERTEX_ATTRIB_ARRAY_ENABLED));
+  ligados.forEach(i => gl.disableVertexAttribArray(i));
+  gl.useProgram(prog);
+  gl.uniformMatrix4fv(uP, false, M4.persp(cam.fov, gl.canvas.width / gl.canvas.height, 0.08, 120)); gl.uniformMatrix4fv(uV, false, M4.olhar(cam.eye, cam.alvo));
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
+  gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE);
+  gl.drawArrays(gl.TRIANGLES, 0, v.length / 4);
+  gl.disable(gl.BLEND); gl.depthMask(true); gl.enable(gl.CULL_FACE); gl.useProgram(this.pr);
+  ligados.forEach(i => gl.enableVertexAttribArray(i));
 };
 }
 
